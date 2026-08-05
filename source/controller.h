@@ -1,10 +1,12 @@
 #pragma once
 
 #include "public.sdk/source/vst/vsteditcontroller.h"
+#include "vstgui/plugin-bindings/vst3editor.h"
 
 namespace AeolianUnderstory {
 
-class Controller : public Steinberg::Vst::EditControllerEx1
+class Controller : public Steinberg::Vst::EditControllerEx1,
+                   public VSTGUI::VST3EditorDelegate
 {
 public:
 	Controller () = default;

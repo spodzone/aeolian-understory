@@ -2,10 +2,10 @@ cmake_minimum_required(VERSION 3.25.0)
 
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "macOS deployment target")
 
-# Keep the SDK build lean: we only need the core libraries.
+# Keep the SDK build lean: we only need the core libraries + VSTGUI for the editor.
 option(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES "Enable VST 3 Plug-in Examples" OFF)
 option(SMTG_ENABLE_VST3_HOSTING_EXAMPLES "Enable VST 3 Hosting Examples" OFF)
-option(SMTG_ENABLE_VSTGUI_SUPPORT "Enable VSTGUI Support" OFF)
+option(SMTG_ENABLE_VSTGUI_SUPPORT "Enable VSTGUI Support" ON)
 
 set(vst3sdk_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/vst3sdk")
 if(NOT EXISTS "${vst3sdk_SOURCE_DIR}/CMakeLists.txt")
@@ -20,20 +20,36 @@ project(AeolianUnderstory
 add_subdirectory(${vst3sdk_SOURCE_DIR} ${PROJECT_BINARY_DIR}/vst3sdk)
 smtg_enable_vst3_sdk()
 
+# Newer Apple libc++ marks wstring_convert deprecated; VSTGUI still uses it under -Werror.
+foreach(_vstgui_tgt vstgui vstgui_uidescription vstgui_support)
+    if(TARGET ${_vstgui_tgt})
+        target_compile_options(${_vstgui_tgt} PRIVATE -Wno-deprecated-declarations)
+    endif()
+endforeach()
+
 smtg_add_vst3plugin(AeolianUnderstory
     source/version.h
     source/cids.h
     source/paramids.h
+    source/bypass_parameter.h
+    source/grain_engine.h
     source/processor.h
     source/processor.cpp
     source/controller.h
     source/controller.cpp
     source/entry.cpp
+    resource/editor.uidesc
 )
 
 target_link_libraries(AeolianUnderstory
     PRIVATE
         sdk
+        vstgui_support
+)
+
+smtg_target_add_plugin_resources(AeolianUnderstory
+    RESOURCES
+        resource/editor.uidesc
 )
 
 smtg_target_configure_version_file(AeolianUnderstory)

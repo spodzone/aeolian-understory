@@ -6,7 +6,7 @@ Ambient granular / harmonic bed for lecture and podcast editing, nature recordin
 and anything else that wants a ducked understory rather than a lead. Built for Ardour
 (and other VST3 hosts).
 
-Milestone 0: stereo pass-through with Mix / Bypass.
+Milestone 1: stereo ring buffer + texture grain cloud (M=20 default), host generic UI.
 
 ## Requirements (macOS)
 
@@ -47,4 +47,4 @@ If an old `GranSynth.vst3` symlink is still in that folder, remove it.
 
 ## What’s next
 
-See [](). Immediate: ring buffer + texture grains.
+See [](). Immediate: custom live display (waveform + grain overlay).

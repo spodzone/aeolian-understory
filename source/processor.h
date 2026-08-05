@@ -1,6 +1,10 @@
 #pragma once
 
+#include "grain_engine.h"
+#include "paramids.h"
 #include "public.sdk/source/vst/vstaudioeffect.h"
+
+#include <vector>
 
 namespace AeolianUnderstory {
 
@@ -24,8 +28,22 @@ public:
 	Steinberg::tresult PLUGIN_API getState (Steinberg::IBStream* state) SMTG_OVERRIDE;
 
 protected:
-	Steinberg::Vst::ParamValue mMix = 1.0;
+	void applyEngineParams ();
+
+	Steinberg::Vst::ParamValue mMix = kMixDefault;
 	bool mBypass = false;
+
+	Steinberg::Vst::ParamValue mGrainCountN = 0; // filled in ctor from plain default
+	Steinberg::Vst::ParamValue mGrainSizeN = 0;
+	Steinberg::Vst::ParamValue mDensityN = 0;
+	Steinberg::Vst::ParamValue mPosition = kPositionDefault;
+	Steinberg::Vst::ParamValue mJitter = kJitterDefault;
+	Steinberg::Vst::ParamValue mEnvelope = kEnvelopeDefault;
+	Steinberg::Vst::ParamValue mSmearN = 0;
+
+	GrainEngine mEngine;
+	std::vector<float> mWetL;
+	std::vector<float> mWetR;
 };
 
 } // namespace AeolianUnderstory
