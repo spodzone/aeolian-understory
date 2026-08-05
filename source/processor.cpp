@@ -4,10 +4,12 @@
 
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
+#include "pluginterfaces/vst/ivstmessage.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <cstdint>
 
 using namespace Steinberg;
 
@@ -197,6 +199,13 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 
 	mEngine.process (inL, inR, mWetL.data (), mWetR.data (), n);
 
+	// Publish display data ~every other block to keep UI load light
+	if (++mDisplayPublishCounter >= 2)
+	{
+		mDisplayPublishCounter = 0;
+		publishDisplaySnapshot ();
+	}
+
 	// Bypass ⇒ full dry (Mix forced to 0). Host Off / Bypass param both use this.
 	const float mix = mBypass ? 0.f : static_cast<float> (mMix);
 	const float dryGain = 1.f - mix;
@@ -282,6 +291,46 @@ tresult PLUGIN_API Processor::getState (IBStream* state)
 	streamer.writeFloat (static_cast<float> (mEnvelope));
 	streamer.writeFloat (static_cast<float> (mSmearN));
 	return kResultOk;
+}
+
+//------------------------------------------------------------------------
+void Processor::publishDisplaySnapshot ()
+{
+	DisplaySnapshot snap;
+	mEngine.fillDisplaySnapshot (snap);
+	mDisplay.publish (snap);
+}
+
+//------------------------------------------------------------------------
+void Processor::sendDisplayBridgeToPeer ()
+{
+	if (auto msg = owned (allocateMessage ()))
+	{
+		msg->setMessageID (kMsgDisplayBridge);
+		const int64 ptr = static_cast<int64> (reinterpret_cast<intptr_t> (&mDisplay));
+		msg->getAttributes ()->setInt ("ptr", ptr);
+		sendMessage (msg);
+	}
+}
+
+//------------------------------------------------------------------------
+tresult PLUGIN_API Processor::connect (Vst::IConnectionPoint* other)
+{
+	const tresult result = AudioEffect::connect (other);
+	if (result == kResultOk)
+		sendDisplayBridgeToPeer ();
+	return result;
+}
+
+//------------------------------------------------------------------------
+tresult PLUGIN_API Processor::notify (Vst::IMessage* message)
+{
+	if (message && FIDStringsEqual (message->getMessageID (), kMsgRequestDisplayBridge))
+	{
+		sendDisplayBridgeToPeer ();
+		return kResultOk;
+	}
+	return AudioEffect::notify (message);
 }
 
 } // namespace AeolianUnderstory

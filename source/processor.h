@@ -1,6 +1,7 @@
 #pragma once
 
 #include "grain_engine.h"
+#include "display_bridge.h"
 #include "paramids.h"
 #include "public.sdk/source/vst/vstaudioeffect.h"
 
@@ -27,13 +28,20 @@ public:
 	Steinberg::tresult PLUGIN_API setState (Steinberg::IBStream* state) SMTG_OVERRIDE;
 	Steinberg::tresult PLUGIN_API getState (Steinberg::IBStream* state) SMTG_OVERRIDE;
 
+	Steinberg::tresult PLUGIN_API connect (Steinberg::Vst::IConnectionPoint* other) SMTG_OVERRIDE;
+	Steinberg::tresult PLUGIN_API notify (Steinberg::Vst::IMessage* message) SMTG_OVERRIDE;
+
+	DisplayBridge& displayBridge () { return mDisplay; }
+
 protected:
 	void applyEngineParams ();
+	void sendDisplayBridgeToPeer ();
+	void publishDisplaySnapshot ();
 
 	Steinberg::Vst::ParamValue mMix = kMixDefault;
 	bool mBypass = false;
 
-	Steinberg::Vst::ParamValue mGrainCountN = 0; // filled in ctor from plain default
+	Steinberg::Vst::ParamValue mGrainCountN = 0;
 	Steinberg::Vst::ParamValue mGrainSizeN = 0;
 	Steinberg::Vst::ParamValue mDensityN = 0;
 	Steinberg::Vst::ParamValue mPosition = kPositionDefault;
@@ -42,8 +50,10 @@ protected:
 	Steinberg::Vst::ParamValue mSmearN = 0;
 
 	GrainEngine mEngine;
+	DisplayBridge mDisplay;
 	std::vector<float> mWetL;
 	std::vector<float> mWetR;
+	int mDisplayPublishCounter = 0;
 };
 
 } // namespace AeolianUnderstory

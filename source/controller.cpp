@@ -1,14 +1,19 @@
 #include "controller.h"
 #include "bypass_parameter.h"
 #include "paramids.h"
+#include "waveform_view.h"
 
 #include "base/source/fstreamer.h"
 #include "public.sdk/source/vst/vstparameters.h"
 #include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/ivstplugview.h"
+#include "vstgui/uidescription/uiattributes.h"
+#include "vstgui/lib/cresourcedescription.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 
 using namespace Steinberg;
 
@@ -38,7 +43,6 @@ tresult PLUGIN_API Controller::initialize (FUnknown* context)
 	if (result != kResultOk)
 		return result;
 
-	// Texture unit groups grain params (room for more sections later — not now)
 	Vst::UnitInfo textureUnit {};
 	textureUnit.id = kTextureUnitId;
 	textureUnit.parentUnitId = Vst::kRootUnitId;
@@ -46,13 +50,11 @@ tresult PLUGIN_API Controller::initialize (FUnknown* context)
 	UString (textureUnit.name, USTRINGSIZE (textureUnit.name)).assign (STR16 ("Texture"));
 	addUnit (new Vst::Unit (textureUnit));
 
-	// Global (root unit)
 	parameters.addParameter (STR16 ("Mix"), STR16 ("%"), 0, kMixDefault,
 	                        Vst::ParameterInfo::kCanAutomate, kMixId);
 
 	parameters.addParameter (new BypassParameter (kBypassId));
 
-	// Texture grain pool
 	setTextureUnit (parameters.addParameter (new Vst::RangeParameter (
 	    STR16 ("Grains"), kGrainCountId, STR16 ("M"), static_cast<Vst::ParamValue> (kGrainCountMin),
 	    static_cast<Vst::ParamValue> (kGrainCountMax),
@@ -137,14 +139,79 @@ tresult PLUGIN_API Controller::setComponentState (IBStream* state)
 }
 
 //------------------------------------------------------------------------
+void Controller::requestDisplayBridge ()
+{
+	if (auto msg = owned (allocateMessage ()))
+	{
+		msg->setMessageID (kMsgRequestDisplayBridge);
+		sendMessage (msg);
+	}
+}
+
+//------------------------------------------------------------------------
+void Controller::bindWaveformViews ()
+{
+	if (mWaveformView)
+		mWaveformView->setBridge (mBridge);
+}
+
+//------------------------------------------------------------------------
+tresult PLUGIN_API Controller::connect (Vst::IConnectionPoint* other)
+{
+	const tresult result = EditControllerEx1::connect (other);
+	if (result == kResultOk)
+		requestDisplayBridge ();
+	return result;
+}
+
+//------------------------------------------------------------------------
+tresult PLUGIN_API Controller::notify (Vst::IMessage* message)
+{
+	if (message && FIDStringsEqual (message->getMessageID (), kMsgDisplayBridge))
+	{
+		int64 ptr = 0;
+		if (message->getAttributes ()->getInt ("ptr", ptr) == kResultOk && ptr != 0)
+		{
+			mBridge = reinterpret_cast<DisplayBridge*> (static_cast<intptr_t> (ptr));
+			bindWaveformViews ();
+			return kResultOk;
+		}
+	}
+	return EditControllerEx1::notify (message);
+}
+
+//------------------------------------------------------------------------
 IPlugView* PLUGIN_API Controller::createView (FIDString name)
 {
 	if (FIDStringsEqual (name, Vst::ViewType::kEditor))
 	{
+		requestDisplayBridge ();
 		auto* view = new VSTGUI::VST3Editor (this, "view", "editor.uidesc");
 		return view;
 	}
 	return nullptr;
+}
+
+//------------------------------------------------------------------------
+VSTGUI::CView* Controller::createCustomView (VSTGUI::UTF8StringPtr name,
+                                             const VSTGUI::UIAttributes& /*attributes*/,
+                                             const VSTGUI::IUIDescription* /*description*/,
+                                             VSTGUI::VST3Editor* /*editor*/)
+{
+	if (name && std::strcmp (name, "WaveformView") == 0)
+	{
+		auto* view = new WaveformView (VSTGUI::CRect (0, 0, 468, 120));
+		mWaveformView = view;
+		view->setBridge (mBridge);
+		return view;
+	}
+	return nullptr;
+}
+
+//------------------------------------------------------------------------
+void Controller::willClose (VSTGUI::VST3Editor* /*editor*/)
+{
+	mWaveformView = nullptr;
 }
 
 } // namespace AeolianUnderstory

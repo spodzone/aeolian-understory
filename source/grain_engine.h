@@ -1,5 +1,7 @@
 #pragma once
 
+#include "display_bridge.h"
+
 #include <algorithm>
 #include <cmath>
 #include <random>
@@ -79,6 +81,70 @@ public:
 			outL[i] = wetL;
 			outR[i] = wetR;
 		}
+	}
+
+	/** Fill a UI snapshot: waveform oldest→newest, grains mapped onto that axis. */
+	void fillDisplaySnapshot (DisplaySnapshot& snap) const
+	{
+		snap = {};
+		if (mCapacity <= 0 || mFilled <= 0)
+			return;
+
+		const int bins = DisplaySnapshot::kBins;
+		snap.numBins = bins;
+		snap.filledHint = mFilled;
+
+		const int latest = (mWrite - 1 + mCapacity) % mCapacity;
+		const int filled = mFilled;
+
+		for (int b = 0; b < bins; ++b)
+		{
+			// b=0 oldest, b=bins-1 newest
+			const int ageMax = filled - 1;
+			const int age0 = ageMax - (b * ageMax) / (bins - 1);
+			const int age1 = (b + 1 < bins) ? (ageMax - ((b + 1) * ageMax) / (bins - 1)) : age0;
+			const int aLo = std::min (age0, age1);
+			const int aHi = std::max (age0, age1);
+
+			float peak = 0.f;
+			for (int age = aLo; age <= aHi; ++age)
+			{
+				const int idx = (latest - age + mCapacity) % mCapacity;
+				const float l = mBufferL[static_cast<size_t> (idx)];
+				const float r = mBufferR[static_cast<size_t> (idx)];
+				peak = std::max (peak, std::max (std::fabs (l), std::fabs (r)));
+			}
+			snap.bins[b] = peak;
+		}
+
+		int gCount = 0;
+		for (const auto& g : mGrains)
+		{
+			if (!g.active || gCount >= DisplaySnapshot::kMaxGrains)
+				continue;
+
+			const double t = std::clamp (g.age / g.length, 0.0, 1.0);
+			const float hann = static_cast<float> (0.5 * (1.0 - std::cos (2.0 * kPi * t)));
+			const float env =
+			    (1.f - mEnvelope) * softRect (static_cast<float> (t)) + mEnvelope * hann;
+			const float amp = env * g.gain;
+
+			// Map current source read position and a short window around it into 0..1 display x
+			const float xCentre = ringIndexToNormX (g.srcPos, latest, filled);
+			const double srcWindow = std::max (8.0, (mSizeMs * 0.001) * mSampleRate);
+			const float halfNorm = static_cast<float> (srcWindow * 0.5 / static_cast<double> (filled));
+			float x0 = std::clamp (xCentre - halfNorm, 0.f, 1.f);
+			float x1 = std::clamp (xCentre + halfNorm, 0.f, 1.f);
+			if (x1 < x0)
+				std::swap (x0, x1);
+
+			snap.grains[gCount].x0 = x0;
+			snap.grains[gCount].x1 = std::max (x1, x0 + 0.002f);
+			snap.grains[gCount].amp = amp;
+			snap.grains[gCount].progress = static_cast<float> (t);
+			++gCount;
+		}
+		snap.numGrains = gCount;
 	}
 
 private:
@@ -233,6 +299,20 @@ private:
 		const float b1 = mBufferR[static_cast<size_t> (i1)];
 		l = a0 + (a1 - a0) * frac;
 		r = b0 + (b1 - b0) * frac;
+	}
+
+	/** Map a ring index to display x: 0 = oldest, 1 = newest. */
+	float ringIndexToNormX (double pos, int latest, int filled) const
+	{
+		if (filled <= 1)
+			return 1.f;
+		int idx = static_cast<int> (std::floor (pos)) % mCapacity;
+		if (idx < 0)
+			idx += mCapacity;
+		int age = (latest - idx + mCapacity) % mCapacity;
+		if (age >= filled)
+			age = filled - 1;
+		return 1.f - static_cast<float> (age) / static_cast<float> (filled - 1);
 	}
 
 	double nextRand ()
