@@ -8,6 +8,7 @@
 namespace AeolianUnderstory {
 
 class WaveformView;
+class SpectrogramView;
 
 class Controller : public Steinberg::Vst::EditControllerEx1,
                    public VSTGUI::VST3EditorDelegate
@@ -27,21 +28,19 @@ public:
 	Steinberg::tresult PLUGIN_API notify (Steinberg::Vst::IMessage* message) SMTG_OVERRIDE;
 	Steinberg::tresult PLUGIN_API connect (Steinberg::Vst::IConnectionPoint* other) SMTG_OVERRIDE;
 
-	// VST3EditorDelegate
 	VSTGUI::CView* createCustomView (VSTGUI::UTF8StringPtr name,
 	                                 const VSTGUI::UIAttributes& attributes,
 	                                 const VSTGUI::IUIDescription* description,
 	                                 VSTGUI::VST3Editor* editor) override;
 	void willClose (VSTGUI::VST3Editor* editor) override;
 
-	DisplayBridge* displayBridge () const { return mBridge; }
-
 private:
 	void requestDisplayBridge ();
-	void bindWaveformViews ();
+	void bindDisplayViews ();
 
 	DisplayBridge* mBridge = nullptr;
 	WaveformView* mWaveformView = nullptr;
+	SpectrogramView* mSpectrogramView = nullptr;
 };
 
 } // namespace AeolianUnderstory

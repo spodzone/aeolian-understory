@@ -55,6 +55,9 @@ public:
 		mSmear = std::max (1.f, smear);
 	}
 
+	void setHarvestEnabled (bool enabled) { mHarvestEnabled = enabled; }
+	void setWetScale (float scale) { mWetScale = std::clamp (scale, 0.f, 1.f); }
+
 	/** Write one stereo input frame into the ring, then render wet stereo. */
 	void process (const float* inL, const float* inR, float* outL, float* outR, int numSamples)
 	{
@@ -72,21 +75,24 @@ public:
 			if (mFilled < mCapacity)
 				++mFilled;
 
-			maybeSpawn ();
+			if (mHarvestEnabled)
+				maybeSpawn ();
 
 			float wetL = 0.f;
 			float wetR = 0.f;
 			renderGrains (wetL, wetR);
 
-			outL[i] = wetL;
-			outR[i] = wetR;
+			outL[i] = wetL * mWetScale;
+			outR[i] = wetR * mWetScale;
 		}
 	}
 
-	/** Fill a UI snapshot: waveform oldest→newest, grains mapped onto that axis. */
+	/** Update waveform + grain fields; preserves spectrogram columns already in snap. */
 	void fillDisplaySnapshot (DisplaySnapshot& snap) const
 	{
-		snap = {};
+		snap.numBins = 0;
+		snap.numGrains = 0;
+		snap.filledHint = 0;
 		if (mCapacity <= 0 || mFilled <= 0)
 			return;
 
@@ -336,6 +342,8 @@ private:
 	float mEnvelope = 1.f;
 	float mSmear = 1.5f;
 	double mSpawnAccumulator = 0.0;
+	bool mHarvestEnabled = true;
+	float mWetScale = 1.f;
 
 	std::mt19937 mRng {0xAE01U};
 	std::uniform_real_distribution<double> mDist {0.0, 1.0};

@@ -34,7 +34,9 @@ smtg_add_vst3plugin(AeolianUnderstory
     source/bypass_parameter.h
     source/display_bridge.h
     source/grain_engine.h
+    source/spectral_analyzer.h
     source/waveform_view.h
+    source/spectrogram_view.h
     source/processor.h
     source/processor.cpp
     source/controller.h

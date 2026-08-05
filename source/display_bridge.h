@@ -6,28 +6,39 @@
 namespace AeolianUnderstory {
 
 //------------------------------------------------------------------------
-// Lock-free snapshot of ring-buffer waveform + active texture grains for the UI.
-// Audio thread publishes; UI thread copies the latest published buffer.
+// Lock-free snapshot: waveform + grains + scrolling spectrogram columns.
 //------------------------------------------------------------------------
 struct DisplaySnapshot
 {
 	static constexpr int kBins = 512;
 	static constexpr int kMaxGrains = 64;
+	static constexpr int kSpecCols = 160;
+	static constexpr int kSpecRows = 96;
 
-	float bins[kBins] {}; // oldest → newest (mono peak magnitudes 0..1-ish)
+	float bins[kBins] {}; // oldest → newest
 	int numBins = 0;
 	int filledHint = 0;
 
 	struct Grain
 	{
-		float x0 = 0.f; // 0 = oldest edge, 1 = newest edge
+		float x0 = 0.f;
 		float x1 = 0.f;
-		float amp = 0.f; // current envelope * gain
-		float progress = 0.f; // 0..1 through grain lifetime
+		float amp = 0.f;
+		float progress = 0.f;
 	};
 
 	Grain grains[kMaxGrains] {};
 	int numGrains = 0;
+
+	// Spectrogram: column-major [col * kSpecRows + row], row 0 = low freq
+	float spectrum[kSpecCols * kSpecRows] {};
+	int specWrite = 0;
+	int specFilled = 0;
+
+	float tonality = 0.f;
+	float gate = 0.f;
+	float f0Hz = 0.f;
+	float flatness = 0.f;
 };
 
 class DisplayBridge
@@ -45,13 +56,18 @@ public:
 	{
 		const int idx = mRead.load (std::memory_order_acquire);
 		out = mBuf[idx];
-		return out.numBins > 0;
+		return out.numBins > 0 || out.specFilled > 0;
 	}
 
 	uint32_t sequence () const { return mSeq.load (std::memory_order_relaxed); }
 
+	/** Mutable working snapshot for analysis to append spectrum columns between publishes. */
+	DisplaySnapshot& working () { return mWorking; }
+	const DisplaySnapshot& working () const { return mWorking; }
+
 private:
 	DisplaySnapshot mBuf[2] {};
+	DisplaySnapshot mWorking {};
 	std::atomic<int> mRead {0};
 	std::atomic<uint32_t> mSeq {0};
 };

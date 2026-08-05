@@ -52,6 +52,8 @@ Processor::Processor ()
 	mGrainSizeN = normFromPlain (kGrainSizeDefaultMs, kGrainSizeMinMs, kGrainSizeMaxMs);
 	mDensityN = normFromPlain (kDensityDefaultHz, kDensityMinHz, kDensityMaxHz);
 	mSmearN = normFromPlain (kSmearDefault, kSmearMin, kSmearMax);
+	mF0LowN = normFromPlain (kF0LowDefaultHz, kF0LowMinHz, kF0LowMaxHz);
+	mF0HighN = normFromPlain (kF0HighDefaultHz, kF0HighMinHz, kF0HighMaxHz);
 }
 
 //------------------------------------------------------------------------
@@ -63,7 +65,6 @@ tresult PLUGIN_API Processor::initialize (FUnknown* context)
 
 	addAudioInput (STR16 ("Stereo In"), Vst::SpeakerArr::kStereo);
 	addAudioOutput (STR16 ("Stereo Out"), Vst::SpeakerArr::kStereo);
-
 	return kResultOk;
 }
 
@@ -73,13 +74,18 @@ tresult PLUGIN_API Processor::setActive (TBool state)
 	if (state)
 	{
 		mEngine.prepare (processSetup.sampleRate, kRingBufferSeconds);
+		mAnalysis.prepare (processSetup.sampleRate);
 		applyEngineParams ();
+		applyAnalysisParams ();
 		mWetL.clear ();
 		mWetR.clear ();
+		mMonoScratch.clear ();
+		mDisplay.working () = {};
 	}
 	else
 	{
 		mEngine.reset ();
+		mAnalysis.reset ();
 	}
 	return AudioEffect::setActive (state);
 }
@@ -89,7 +95,9 @@ tresult PLUGIN_API Processor::setupProcessing (Vst::ProcessSetup& newSetup)
 {
 	tresult result = AudioEffect::setupProcessing (newSetup);
 	mEngine.prepare (newSetup.sampleRate, kRingBufferSeconds);
+	mAnalysis.prepare (newSetup.sampleRate);
 	applyEngineParams ();
+	applyAnalysisParams ();
 	return result;
 }
 
@@ -113,9 +121,38 @@ void Processor::applyEngineParams ()
 }
 
 //------------------------------------------------------------------------
+void Processor::applyAnalysisParams ()
+{
+	mAnalysis.setParams (
+	    static_cast<float> (mTonalityThresh), static_cast<float> (mGateSens),
+	    static_cast<float> (plainFromNorm (mF0LowN, kF0LowMinHz, kF0LowMaxHz)),
+	    static_cast<float> (plainFromNorm (mF0HighN, kF0HighMinHz, kF0HighMaxHz)), mFreezeOnGate);
+}
+
+//------------------------------------------------------------------------
+void Processor::pushOutputMeters (Vst::ProcessData& data)
+{
+	if (!data.outputParameterChanges)
+		return;
+
+	auto push = [&] (Vst::ParamID id, Vst::ParamValue v) {
+		int32 index = 0;
+		if (auto* q = data.outputParameterChanges->addParameterData (id, index))
+		{
+			int32 pointIndex = 0;
+			q->addPoint (0, std::clamp (v, 0.0, 1.0), pointIndex);
+		}
+	};
+
+	push (kTonalityId, mAnalysis.tonality ());
+	push (kGateAmountId, mAnalysis.gate ());
+}
+
+//------------------------------------------------------------------------
 tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 {
-	bool paramsChanged = false;
+	bool engineChanged = false;
+	bool analysisChanged = false;
 	if (data.inputParameterChanges)
 	{
 		int32 numParamsChanged = data.inputParameterChanges->getParameterCount ();
@@ -130,51 +167,37 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 				{
 					switch (queue->getParameterId ())
 					{
-						case kMixId:
-							mMix = value;
-							break;
-						case kBypassId:
-							mBypass = (value > 0.5);
-							break;
-						case kGrainCountId:
-							mGrainCountN = value;
-							paramsChanged = true;
-							break;
-						case kGrainSizeId:
-							mGrainSizeN = value;
-							paramsChanged = true;
-							break;
-						case kDensityId:
-							mDensityN = value;
-							paramsChanged = true;
-							break;
-						case kPositionId:
-							mPosition = value;
-							paramsChanged = true;
-							break;
-						case kJitterId:
-							mJitter = value;
-							paramsChanged = true;
-							break;
-						case kEnvelopeId:
-							mEnvelope = value;
-							paramsChanged = true;
-							break;
-						case kSmearId:
-							mSmearN = value;
-							paramsChanged = true;
-							break;
+						case kMixId: mMix = value; break;
+						case kBypassId: mBypass = (value > 0.5); break;
+						case kGrainCountId: mGrainCountN = value; engineChanged = true; break;
+						case kGrainSizeId: mGrainSizeN = value; engineChanged = true; break;
+						case kDensityId: mDensityN = value; engineChanged = true; break;
+						case kPositionId: mPosition = value; engineChanged = true; break;
+						case kJitterId: mJitter = value; engineChanged = true; break;
+						case kEnvelopeId: mEnvelope = value; engineChanged = true; break;
+						case kSmearId: mSmearN = value; engineChanged = true; break;
+						case kTonalityThreshId: mTonalityThresh = value; analysisChanged = true; break;
+						case kGateSensId: mGateSens = value; analysisChanged = true; break;
+						case kFreezeOnGateId: mFreezeOnGate = value > 0.5; analysisChanged = true; break;
+						case kF0LowId: mF0LowN = value; analysisChanged = true; break;
+						case kF0HighId: mF0HighN = value; analysisChanged = true; break;
+						default: break;
 					}
 				}
 			}
 		}
 	}
 
-	if (paramsChanged)
+	if (engineChanged)
 		applyEngineParams ();
+	if (analysisChanged)
+		applyAnalysisParams ();
 
 	if (data.numInputs == 0 || data.numOutputs == 0 || data.numSamples <= 0)
+	{
+		pushOutputMeters (data);
 		return kResultOk;
+	}
 
 	Vst::AudioBusBuffers& inBus = data.inputs[0];
 	Vst::AudioBusBuffers& outBus = data.outputs[0];
@@ -186,27 +209,34 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 	float* inR = inBus.numChannels > 1 ? inBus.channelBuffers32[1] : inL;
 	float* outL = outBus.numChannels > 0 ? outBus.channelBuffers32[0] : nullptr;
 	float* outR = outBus.numChannels > 1 ? outBus.channelBuffers32[1] : outL;
-
 	if (!inL || !outL)
 		return kResultOk;
 
-	// Keep harvesting into the ring even while bypassed so re-enable isn't empty.
 	if (static_cast<int> (mWetL.size ()) < n)
 	{
 		mWetL.resize (static_cast<size_t> (n));
 		mWetR.resize (static_cast<size_t> (n));
+		mMonoScratch.resize (static_cast<size_t> (n));
 	}
 
+	for (int32 s = 0; s < n; ++s)
+	{
+		const float dL = inL[s];
+		const float dR = inR ? inR[s] : dL;
+		mMonoScratch[static_cast<size_t> (s)] = 0.5f * (dL + dR);
+	}
+
+	mAnalysis.process (mMonoScratch.data (), n, mDisplay.working ());
+	mEngine.setHarvestEnabled (mAnalysis.shouldHarvest ());
+	mEngine.setWetScale (mAnalysis.wetScale ());
 	mEngine.process (inL, inR, mWetL.data (), mWetR.data (), n);
 
-	// Publish display data ~every other block to keep UI load light
 	if (++mDisplayPublishCounter >= 2)
 	{
 		mDisplayPublishCounter = 0;
 		publishDisplaySnapshot ();
 	}
 
-	// Bypass ⇒ full dry (Mix forced to 0). Host Off / Bypass param both use this.
 	const float mix = mBypass ? 0.f : static_cast<float> (mMix);
 	const float dryGain = 1.f - mix;
 	const float wetGain = mix;
@@ -221,6 +251,7 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 	}
 
 	outBus.silenceFlags = 0;
+	pushOutputMeters (data);
 	return kResultOk;
 }
 
@@ -241,7 +272,6 @@ tresult PLUGIN_API Processor::setState (IBStream* state)
 	mMix = mix;
 	mBypass = bypass != 0;
 
-	// Optional Milestone 1 block (absent in Milestone 0 states).
 	float grainCountN = static_cast<float> (grainCountToNorm (kGrainCountDefault));
 	float grainSizeN =
 	    static_cast<float> (normFromPlain (kGrainSizeDefaultMs, kGrainSizeMinMs, kGrainSizeMaxMs));
@@ -260,7 +290,6 @@ tresult PLUGIN_API Processor::setState (IBStream* state)
 		streamer.readFloat (jitter);
 		streamer.readFloat (envelope);
 		streamer.readFloat (smearN);
-
 		mGrainCountN = grainCountN;
 		mGrainSizeN = grainSizeN;
 		mDensityN = densityN;
@@ -270,7 +299,26 @@ tresult PLUGIN_API Processor::setState (IBStream* state)
 		mSmearN = smearN;
 	}
 
+	float tonalityThresh = static_cast<float> (kTonalityThreshDefault);
+	float gateSens = static_cast<float> (kGateSensDefault);
+	int32 freeze = 1;
+	float f0LowN = static_cast<float> (normFromPlain (kF0LowDefaultHz, kF0LowMinHz, kF0LowMaxHz));
+	float f0HighN = static_cast<float> (normFromPlain (kF0HighDefaultHz, kF0HighMinHz, kF0HighMaxHz));
+	if (streamer.readFloat (tonalityThresh))
+	{
+		streamer.readFloat (gateSens);
+		streamer.readInt32 (freeze);
+		streamer.readFloat (f0LowN);
+		streamer.readFloat (f0HighN);
+		mTonalityThresh = tonalityThresh;
+		mGateSens = gateSens;
+		mFreezeOnGate = freeze != 0;
+		mF0LowN = f0LowN;
+		mF0HighN = f0HighN;
+	}
+
 	applyEngineParams ();
+	applyAnalysisParams ();
 	return kResultOk;
 }
 
@@ -290,15 +338,24 @@ tresult PLUGIN_API Processor::getState (IBStream* state)
 	streamer.writeFloat (static_cast<float> (mJitter));
 	streamer.writeFloat (static_cast<float> (mEnvelope));
 	streamer.writeFloat (static_cast<float> (mSmearN));
+	streamer.writeFloat (static_cast<float> (mTonalityThresh));
+	streamer.writeFloat (static_cast<float> (mGateSens));
+	streamer.writeInt32 (mFreezeOnGate ? 1 : 0);
+	streamer.writeFloat (static_cast<float> (mF0LowN));
+	streamer.writeFloat (static_cast<float> (mF0HighN));
 	return kResultOk;
 }
 
 //------------------------------------------------------------------------
 void Processor::publishDisplaySnapshot ()
 {
-	DisplaySnapshot snap;
-	mEngine.fillDisplaySnapshot (snap);
-	mDisplay.publish (snap);
+	DisplaySnapshot& work = mDisplay.working ();
+	mEngine.fillDisplaySnapshot (work);
+	work.tonality = mAnalysis.tonality ();
+	work.gate = mAnalysis.gate ();
+	work.f0Hz = mAnalysis.f0Hz ();
+	work.flatness = mAnalysis.flatness ();
+	mDisplay.publish (work);
 }
 
 //------------------------------------------------------------------------

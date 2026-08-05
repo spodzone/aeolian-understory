@@ -2,13 +2,12 @@
 #include "bypass_parameter.h"
 #include "paramids.h"
 #include "waveform_view.h"
+#include "spectrogram_view.h"
 
 #include "base/source/fstreamer.h"
 #include "public.sdk/source/vst/vstparameters.h"
 #include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/ivstplugview.h"
-#include "vstgui/uidescription/uiattributes.h"
-#include "vstgui/lib/cresourcedescription.h"
 
 #include <algorithm>
 #include <cmath>
@@ -28,10 +27,10 @@ double normFromPlain (double plain, double minV, double maxV)
 	return std::clamp ((plain - minV) / (maxV - minV), 0.0, 1.0);
 }
 
-void setTextureUnit (Vst::Parameter* p)
+void setUnit (Vst::Parameter* p, Vst::UnitID id)
 {
 	if (p)
-		p->setUnitID (kTextureUnitId);
+		p->setUnitID (id);
 }
 
 } // namespace
@@ -50,40 +49,86 @@ tresult PLUGIN_API Controller::initialize (FUnknown* context)
 	UString (textureUnit.name, USTRINGSIZE (textureUnit.name)).assign (STR16 ("Texture"));
 	addUnit (new Vst::Unit (textureUnit));
 
-	parameters.addParameter (STR16 ("Mix"), STR16 ("%"), 0, kMixDefault,
-	                        Vst::ParameterInfo::kCanAutomate, kMixId);
+	Vst::UnitInfo harmonyUnit {};
+	harmonyUnit.id = kHarmonyUnitId;
+	harmonyUnit.parentUnitId = Vst::kRootUnitId;
+	harmonyUnit.programListId = Vst::kNoProgramListId;
+	UString (harmonyUnit.name, USTRINGSIZE (harmonyUnit.name)).assign (STR16 ("Harmony"));
+	addUnit (new Vst::Unit (harmonyUnit));
 
 	parameters.addParameter (new BypassParameter (kBypassId));
 
-	setTextureUnit (parameters.addParameter (new Vst::RangeParameter (
-	    STR16 ("Grains"), kGrainCountId, STR16 ("M"), static_cast<Vst::ParamValue> (kGrainCountMin),
-	    static_cast<Vst::ParamValue> (kGrainCountMax),
-	    static_cast<Vst::ParamValue> (kGrainCountDefault), kGrainCountMax - kGrainCountMin,
-	    Vst::ParameterInfo::kCanAutomate, kTextureUnitId)));
+	setUnit (parameters.addParameter (STR16 ("Mix"), STR16 ("%"), 0, kMixDefault,
+	                                Vst::ParameterInfo::kCanAutomate, kMixId, kTextureUnitId),
+	         kTextureUnitId);
 
-	setTextureUnit (parameters.addParameter (new Vst::RangeParameter (
-	    STR16 ("Grain Size"), kGrainSizeId, STR16 ("ms"), kGrainSizeMinMs, kGrainSizeMaxMs,
-	    kGrainSizeDefaultMs, 0, Vst::ParameterInfo::kCanAutomate, kTextureUnitId)));
+	setUnit (parameters.addParameter (new Vst::RangeParameter (
+	             STR16 ("Grains"), kGrainCountId, STR16 ("M"),
+	             static_cast<Vst::ParamValue> (kGrainCountMin),
+	             static_cast<Vst::ParamValue> (kGrainCountMax),
+	             static_cast<Vst::ParamValue> (kGrainCountDefault), kGrainCountMax - kGrainCountMin,
+	             Vst::ParameterInfo::kCanAutomate, kTextureUnitId)),
+	         kTextureUnitId);
 
-	setTextureUnit (parameters.addParameter (new Vst::RangeParameter (
-	    STR16 ("Density"), kDensityId, STR16 ("Hz"), kDensityMinHz, kDensityMaxHz,
-	    kDensityDefaultHz, 0, Vst::ParameterInfo::kCanAutomate, kTextureUnitId)));
+	setUnit (parameters.addParameter (new Vst::RangeParameter (
+	             STR16 ("Grain Size"), kGrainSizeId, STR16 ("ms"), kGrainSizeMinMs, kGrainSizeMaxMs,
+	             kGrainSizeDefaultMs, 0, Vst::ParameterInfo::kCanAutomate, kTextureUnitId)),
+	         kTextureUnitId);
 
-	setTextureUnit (parameters.addParameter (STR16 ("Position"), STR16 ("%"), 0, kPositionDefault,
-	                                        Vst::ParameterInfo::kCanAutomate, kPositionId,
-	                                        kTextureUnitId));
+	setUnit (parameters.addParameter (new Vst::RangeParameter (
+	             STR16 ("Density"), kDensityId, STR16 ("Hz"), kDensityMinHz, kDensityMaxHz,
+	             kDensityDefaultHz, 0, Vst::ParameterInfo::kCanAutomate, kTextureUnitId)),
+	         kTextureUnitId);
 
-	setTextureUnit (parameters.addParameter (STR16 ("Jitter"), STR16 ("%"), 0, kJitterDefault,
-	                                        Vst::ParameterInfo::kCanAutomate, kJitterId,
-	                                        kTextureUnitId));
+	setUnit (parameters.addParameter (STR16 ("Position"), STR16 ("%"), 0, kPositionDefault,
+	                                Vst::ParameterInfo::kCanAutomate, kPositionId, kTextureUnitId),
+	         kTextureUnitId);
 
-	setTextureUnit (parameters.addParameter (STR16 ("Envelope"), STR16 ("%"), 0, kEnvelopeDefault,
-	                                        Vst::ParameterInfo::kCanAutomate, kEnvelopeId,
-	                                        kTextureUnitId));
+	setUnit (parameters.addParameter (STR16 ("Jitter"), STR16 ("%"), 0, kJitterDefault,
+	                                Vst::ParameterInfo::kCanAutomate, kJitterId, kTextureUnitId),
+	         kTextureUnitId);
 
-	setTextureUnit (parameters.addParameter (new Vst::RangeParameter (
-	    STR16 ("Smear"), kSmearId, STR16 ("x"), kSmearMin, kSmearMax, kSmearDefault, 0,
-	    Vst::ParameterInfo::kCanAutomate, kTextureUnitId)));
+	setUnit (parameters.addParameter (STR16 ("Envelope"), STR16 ("%"), 0, kEnvelopeDefault,
+	                                Vst::ParameterInfo::kCanAutomate, kEnvelopeId, kTextureUnitId),
+	         kTextureUnitId);
+
+	setUnit (parameters.addParameter (new Vst::RangeParameter (
+	             STR16 ("Smear"), kSmearId, STR16 ("x"), kSmearMin, kSmearMax, kSmearDefault, 0,
+	             Vst::ParameterInfo::kCanAutomate, kTextureUnitId)),
+	         kTextureUnitId);
+
+	// Harmony / analysis
+	setUnit (parameters.addParameter (STR16 ("Tonality"), STR16 ("%"), 0, 0.0,
+	                                Vst::ParameterInfo::kIsReadOnly, kTonalityId, kHarmonyUnitId),
+	         kHarmonyUnitId);
+
+	setUnit (parameters.addParameter (STR16 ("Gate"), STR16 ("%"), 0, 0.0,
+	                                Vst::ParameterInfo::kIsReadOnly, kGateAmountId, kHarmonyUnitId),
+	         kHarmonyUnitId);
+
+	setUnit (parameters.addParameter (STR16 ("Tonality Thresh"), STR16 ("%"), 0, kTonalityThreshDefault,
+	                                Vst::ParameterInfo::kCanAutomate, kTonalityThreshId,
+	                                kHarmonyUnitId),
+	         kHarmonyUnitId);
+
+	setUnit (parameters.addParameter (STR16 ("Gate Sens"), STR16 ("%"), 0, kGateSensDefault,
+	                                Vst::ParameterInfo::kCanAutomate, kGateSensId, kHarmonyUnitId),
+	         kHarmonyUnitId);
+
+	setUnit (parameters.addParameter (STR16 ("Freeze On Gate"), nullptr, 1, 1.0,
+	                                Vst::ParameterInfo::kCanAutomate, kFreezeOnGateId,
+	                                kHarmonyUnitId),
+	         kHarmonyUnitId);
+
+	setUnit (parameters.addParameter (new Vst::RangeParameter (
+	             STR16 ("f0 Low"), kF0LowId, STR16 ("Hz"), kF0LowMinHz, kF0LowMaxHz,
+	             kF0LowDefaultHz, 0, Vst::ParameterInfo::kCanAutomate, kHarmonyUnitId)),
+	         kHarmonyUnitId);
+
+	setUnit (parameters.addParameter (new Vst::RangeParameter (
+	             STR16 ("f0 High"), kF0HighId, STR16 ("Hz"), kF0HighMinHz, kF0HighMaxHz,
+	             kF0HighDefaultHz, 0, Vst::ParameterInfo::kCanAutomate, kHarmonyUnitId)),
+	         kHarmonyUnitId);
 
 	return result;
 }
@@ -135,6 +180,25 @@ tresult PLUGIN_API Controller::setComponentState (IBStream* state)
 	setParamNormalized (kEnvelopeId, envelope);
 	setParamNormalized (kSmearId, smearN);
 
+	float tonalityThresh = static_cast<float> (kTonalityThreshDefault);
+	float gateSens = static_cast<float> (kGateSensDefault);
+	int32 freeze = 1;
+	float f0LowN = static_cast<float> (normFromPlain (kF0LowDefaultHz, kF0LowMinHz, kF0LowMaxHz));
+	float f0HighN = static_cast<float> (normFromPlain (kF0HighDefaultHz, kF0HighMinHz, kF0HighMaxHz));
+	if (streamer.readFloat (tonalityThresh))
+	{
+		streamer.readFloat (gateSens);
+		streamer.readInt32 (freeze);
+		streamer.readFloat (f0LowN);
+		streamer.readFloat (f0HighN);
+	}
+
+	setParamNormalized (kTonalityThreshId, tonalityThresh);
+	setParamNormalized (kGateSensId, gateSens);
+	setParamNormalized (kFreezeOnGateId, freeze != 0 ? 1.0 : 0.0);
+	setParamNormalized (kF0LowId, f0LowN);
+	setParamNormalized (kF0HighId, f0HighN);
+
 	return kResultOk;
 }
 
@@ -149,10 +213,12 @@ void Controller::requestDisplayBridge ()
 }
 
 //------------------------------------------------------------------------
-void Controller::bindWaveformViews ()
+void Controller::bindDisplayViews ()
 {
 	if (mWaveformView)
 		mWaveformView->setBridge (mBridge);
+	if (mSpectrogramView)
+		mSpectrogramView->setBridge (mBridge);
 }
 
 //------------------------------------------------------------------------
@@ -173,7 +239,7 @@ tresult PLUGIN_API Controller::notify (Vst::IMessage* message)
 		if (message->getAttributes ()->getInt ("ptr", ptr) == kResultOk && ptr != 0)
 		{
 			mBridge = reinterpret_cast<DisplayBridge*> (static_cast<intptr_t> (ptr));
-			bindWaveformViews ();
+			bindDisplayViews ();
 			return kResultOk;
 		}
 	}
@@ -186,8 +252,7 @@ IPlugView* PLUGIN_API Controller::createView (FIDString name)
 	if (FIDStringsEqual (name, Vst::ViewType::kEditor))
 	{
 		requestDisplayBridge ();
-		auto* view = new VSTGUI::VST3Editor (this, "view", "editor.uidesc");
-		return view;
+		return new VSTGUI::VST3Editor (this, "view", "editor.uidesc");
 	}
 	return nullptr;
 }
@@ -200,8 +265,15 @@ VSTGUI::CView* Controller::createCustomView (VSTGUI::UTF8StringPtr name,
 {
 	if (name && std::strcmp (name, "WaveformView") == 0)
 	{
-		auto* view = new WaveformView (VSTGUI::CRect (0, 0, 468, 120));
+		auto* view = new WaveformView (VSTGUI::CRect (0, 0, 448, 130));
 		mWaveformView = view;
+		view->setBridge (mBridge);
+		return view;
+	}
+	if (name && std::strcmp (name, "SpectrogramView") == 0)
+	{
+		auto* view = new SpectrogramView (VSTGUI::CRect (0, 0, 448, 130));
+		mSpectrogramView = view;
 		view->setBridge (mBridge);
 		return view;
 	}
@@ -212,6 +284,7 @@ VSTGUI::CView* Controller::createCustomView (VSTGUI::UTF8StringPtr name,
 void Controller::willClose (VSTGUI::VST3Editor* /*editor*/)
 {
 	mWaveformView = nullptr;
+	mSpectrogramView = nullptr;
 }
 
 } // namespace AeolianUnderstory

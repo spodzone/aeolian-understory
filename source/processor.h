@@ -1,6 +1,7 @@
 #pragma once
 
 #include "grain_engine.h"
+#include "spectral_analyzer.h"
 #include "display_bridge.h"
 #include "paramids.h"
 #include "public.sdk/source/vst/vstaudioeffect.h"
@@ -31,12 +32,12 @@ public:
 	Steinberg::tresult PLUGIN_API connect (Steinberg::Vst::IConnectionPoint* other) SMTG_OVERRIDE;
 	Steinberg::tresult PLUGIN_API notify (Steinberg::Vst::IMessage* message) SMTG_OVERRIDE;
 
-	DisplayBridge& displayBridge () { return mDisplay; }
-
 protected:
 	void applyEngineParams ();
+	void applyAnalysisParams ();
 	void sendDisplayBridgeToPeer ();
 	void publishDisplaySnapshot ();
+	void pushOutputMeters (Steinberg::Vst::ProcessData& data);
 
 	Steinberg::Vst::ParamValue mMix = kMixDefault;
 	bool mBypass = false;
@@ -49,10 +50,18 @@ protected:
 	Steinberg::Vst::ParamValue mEnvelope = kEnvelopeDefault;
 	Steinberg::Vst::ParamValue mSmearN = 0;
 
+	Steinberg::Vst::ParamValue mTonalityThresh = kTonalityThreshDefault;
+	Steinberg::Vst::ParamValue mGateSens = kGateSensDefault;
+	bool mFreezeOnGate = true;
+	Steinberg::Vst::ParamValue mF0LowN = 0;
+	Steinberg::Vst::ParamValue mF0HighN = 0;
+
 	GrainEngine mEngine;
+	SpectralAnalyzer mAnalysis;
 	DisplayBridge mDisplay;
 	std::vector<float> mWetL;
 	std::vector<float> mWetR;
+	std::vector<float> mMonoScratch;
 	int mDisplayPublishCounter = 0;
 };
 

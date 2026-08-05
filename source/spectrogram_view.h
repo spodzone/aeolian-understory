@@ -1,0 +1,125 @@
+#pragma once
+
+#include "display_bridge.h"
+
+#include "vstgui/lib/cview.h"
+#include "vstgui/lib/cdrawcontext.h"
+#include "vstgui/lib/cfont.h"
+#include "vstgui/lib/cvstguitimer.h"
+#include "vstgui/lib/cstring.h"
+
+#include <algorithm>
+#include <cstdio>
+
+namespace AeolianUnderstory {
+
+//------------------------------------------------------------------------
+// Scrolling spectrogram (oldest left → newest right, low freq at bottom).
+//------------------------------------------------------------------------
+class SpectrogramView : public VSTGUI::CView
+{
+public:
+	explicit SpectrogramView (const VSTGUI::CRect& size)
+	: CView (size)
+	{
+		mTimer = VSTGUI::owned (new VSTGUI::CVSTGUITimer (
+		    [this] (VSTGUI::CVSTGUITimer*) {
+			    if (isAttached ())
+				    invalid ();
+		    },
+		    33, true));
+	}
+
+	~SpectrogramView () override
+	{
+		if (mTimer)
+		{
+			mTimer->stop ();
+			mTimer = nullptr;
+		}
+	}
+
+	void setBridge (DisplayBridge* bridge) { mBridge = bridge; }
+
+	void draw (VSTGUI::CDrawContext* ctx) override
+	{
+		using namespace VSTGUI;
+
+		const CRect r = getViewSize ();
+		ctx->setDrawMode (kAntiAliasing);
+
+		ctx->setFillColor (CColor (0x1a, 0x1d, 0x18, 0xff));
+		ctx->drawRect (r, kDrawFilled);
+		ctx->setFrameColor (CColor (0x6d, 0x82, 0x58, 0xff));
+		ctx->setLineWidth (1.5);
+		ctx->drawRect (r, kDrawStroked);
+
+		DisplaySnapshot snap;
+		if (!mBridge || !mBridge->copyLatest (snap) || snap.specFilled < 2)
+		{
+			ctx->setFontColor (CColor (0x8a, 0x91, 0x7f, 0xff));
+			ctx->setFont (kNormalFontSmall);
+			ctx->drawString ("spectrogram", r.getCenter ());
+			setDirty (false);
+			return;
+		}
+
+		const CCoord left = r.left + 2;
+		const CCoord right = r.right - 2;
+		const CCoord top = r.top + 2;
+		const CCoord bottom = r.bottom - 2;
+		const CCoord width = right - left;
+		const CCoord height = bottom - top;
+		const int cols = DisplaySnapshot::kSpecCols;
+		const int rows = DisplaySnapshot::kSpecRows;
+		const int filled = std::min (snap.specFilled, cols);
+
+		const CCoord colW = width / static_cast<CCoord> (cols);
+		const CCoord rowH = height / static_cast<CCoord> (rows);
+
+		for (int c = 0; c < filled; ++c)
+		{
+			// Map so newest is at the right edge
+			const int srcCol = (snap.specWrite - filled + c + cols * 2) % cols;
+			const CCoord x = left + (static_cast<CCoord> (c) / cols) * width;
+			for (int row = 0; row < rows; ++row)
+			{
+				const float v = snap.spectrum[srcCol * rows + row];
+				if (v < 0.02f)
+					continue;
+				const uint8_t a = static_cast<uint8_t> (std::min (255.f, 40.f + v * 215.f));
+				const uint8_t g = static_cast<uint8_t> (std::min (255.f, 80.f + v * 140.f));
+				const uint8_t rb = static_cast<uint8_t> (std::min (255.f, 30.f + v * 90.f));
+				ctx->setFillColor (CColor (rb, g, rb + 20, a));
+				const CCoord y = bottom - (row + 1) * rowH;
+				ctx->drawRect (CRect (x, y, x + colW + 0.5, y + rowH + 0.5), kDrawFilled);
+			}
+		}
+
+		// Gate / tonality readouts
+		char line[96];
+		std::snprintf (line, sizeof (line), "tonality %.2f   gate %.2f   f0 %.0f Hz",
+		               snap.tonality, snap.gate, snap.f0Hz);
+		ctx->setFontColor (CColor (0xe6, 0xe4, 0xdc, 0xcc));
+		ctx->setFont (kNormalFontSmall);
+		ctx->drawString (line, CPoint (left + 6, top + 14));
+
+		if (snap.gate > 0.4f)
+		{
+			ctx->setFillColor (CColor (0xc0, 0x60, 0x40, static_cast<uint8_t> (40 + 80 * snap.gate)));
+			ctx->drawRect (CRect (left, top, right, bottom), kDrawFilled);
+			ctx->setFontColor (CColor (0xe6, 0xe4, 0xdc, 0xff));
+			ctx->drawString ("GATE", CPoint (right - 48, top + 14));
+		}
+
+		setDirty (false);
+	}
+
+	CLASS_METHODS (SpectrogramView, CView)
+
+private:
+	DisplayBridge* mBridge = nullptr;
+	VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> mTimer;
+};
+
+} // namespace AeolianUnderstory

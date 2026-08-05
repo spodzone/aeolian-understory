@@ -11,54 +11,79 @@
 		<color name="slider.back" rgba="#2c3228ff"/>
 		<color name="slider.value" rgba="#7a945fff"/>
 	</colors>
-	<template background-color="bg" background-color-draw-style="filled" class="CViewContainer" maxSize="500, 420" minSize="500, 420" mouse-enabled="true" name="view" opacity="1" origin="0, 0" size="500, 420" transparent="false">
+	<template background-color="bg" background-color-draw-style="filled" class="CViewContainer" maxSize="944, 430" minSize="944, 430" mouse-enabled="true" name="view" opacity="1" origin="0, 0" size="944, 430" transparent="false">
 		<!-- Header -->
-		<view class="CTextLabel" font="~ NormalFontVeryBig" font-color="text" frame-width="0" mouse-enabled="false" origin="16, 12" size="280, 28" style-no-frame="true" style-no-draw="false" text-alignment="left" title="Aeolian Understory" transparent="true"/>
-		<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" frame-width="0" mouse-enabled="false" origin="16, 38" size="280, 14" style-no-frame="true" text-alignment="left" title="by xylophilist" transparent="true"/>
+		<view class="CTextLabel" font="~ NormalFontVeryBig" font-color="text" frame-width="0" mouse-enabled="false" origin="16, 10" size="320, 26" style-no-frame="true" text-alignment="left" title="Aeolian Understory" transparent="true"/>
+		<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" frame-width="0" mouse-enabled="false" origin="16, 36" size="280, 14" style-no-frame="true" text-alignment="left" title="by xylophilist" transparent="true"/>
+		<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="Bypass" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" max-value="1" min-value="0" origin="820, 18" round-rect-radius="2" size="100, 18" title="Bypass" transparent="false"/>
 
-		<view class="CTextLabel" font="~ NormalFont" font-color="text" mouse-enabled="false" origin="300, 18" size="36, 18" style-no-frame="true" text-alignment="right" title="Mix" transparent="true"/>
-		<view class="CSlider" control-tag="Mix" default-value="0.65" draw-back="true" draw-back-color="slider.back" draw-frame="true" draw-frame-color="frame" draw-value="true" draw-value-color="slider.value" draw-value-from-center="false" handle-offset="0, 0" max-value="1" min-value="0" mode="free click" orientation="horizontal" origin="340, 18" reverse-orientation="false" size="100, 18" transparent="false" wheel-inc-value="0.01"/>
-		<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="Bypass" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" max-value="1" min-value="0" origin="340, 42" round-rect-radius="2" size="140, 18" title="Bypass" transparent="false"/>
+		<!-- ========== TEXTURE column (left) ========== -->
+		<view background-color="panel" background-color-draw-style="filled and stroked" class="CViewContainer" frame-color="frame" frame-width="1.5" mouse-enabled="true" origin="16, 58" size="448, 178" transparent="false">
+			<view back-color="panel" class="CTextLabel" font="~ NormalFontBig" font-color="accent" frame-color="panel" frame-width="1" mouse-enabled="false" origin="14, -1" size="72, 16" text-alignment="center" title="Texture" transparent="false"/>
 
-		<!-- Texture group -->
-		<view background-color="panel" background-color-draw-style="filled and stroked" class="CViewContainer" frame-color="frame" frame-width="1.5" mouse-enabled="true" origin="16, 72" size="468, 178" transparent="false">
-			<view back-color="panel" class="CTextLabel" font="~ NormalFontBig" font-color="accent" frame-color="panel" frame-width="1" mouse-enabled="false" origin="14, -1" size="72, 16" style-no-frame="false" text-alignment="center" title="Texture" transparent="false"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="10, 20" size="56, 12" style-no-frame="true" text-alignment="center" title="Grains" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="Grains" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" default-value="0.3" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="12, 34" size="52, 52" skip-handle-drawing="false" wheel-inc-value="0.02"/>
+			<view class="CParamDisplay" control-tag="Grains" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" origin="12, 88" size="52, 14" text-alignment="center" value-precision="0"/>
 
-			<!-- Row 1 -->
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="18, 22" size="70, 14" style-no-frame="true" text-alignment="center" title="Grains" transparent="true"/>
-			<view circle-drawing="false" class="CKnob" control-tag="Grains" corona-color="accent" corona-drawing="true" corona-inset="8" corona-outline="true" default-value="0.3" handle-color="text" handle-line-width="2" handle-shadow-color="bg" max-value="1" min-value="0" origin="23, 38" size="60, 60" skip-handle-drawing="false" value-inset="3" wheel-inc-value="0.02"/>
-			<view class="CParamDisplay" control-tag="Grains" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" max-value="1" min-value="0" origin="23, 100" size="60, 16" text-alignment="center" transparent="false" value-precision="0"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="70, 20" size="56, 12" style-no-frame="true" text-alignment="center" title="Size" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="GrainSize" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="72, 34" size="52, 52" skip-handle-drawing="false"/>
+			<view class="CParamDisplay" control-tag="GrainSize" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" origin="72, 88" size="52, 14" text-alignment="center" value-precision="0"/>
 
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="108, 22" size="70, 14" style-no-frame="true" text-alignment="center" title="Size" transparent="true"/>
-			<view circle-drawing="false" class="CKnob" control-tag="GrainSize" corona-color="accent" corona-drawing="true" corona-inset="8" corona-outline="true" default-value="0.18" handle-color="text" handle-line-width="2" handle-shadow-color="bg" max-value="1" min-value="0" origin="113, 38" size="60, 60" skip-handle-drawing="false" wheel-inc-value="0.01"/>
-			<view class="CParamDisplay" control-tag="GrainSize" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" max-value="1" min-value="0" origin="113, 100" size="60, 16" text-alignment="center" transparent="false" value-precision="0"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="130, 20" size="56, 12" style-no-frame="true" text-alignment="center" title="Density" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="Density" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="132, 34" size="52, 52" skip-handle-drawing="false"/>
+			<view class="CParamDisplay" control-tag="Density" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" origin="132, 88" size="52, 14" text-alignment="center" value-precision="1"/>
 
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="198, 22" size="70, 14" style-no-frame="true" text-alignment="center" title="Density" transparent="true"/>
-			<view circle-drawing="false" class="CKnob" control-tag="Density" corona-color="accent" corona-drawing="true" corona-inset="8" corona-outline="true" default-value="0.28" handle-color="text" handle-line-width="2" handle-shadow-color="bg" max-value="1" min-value="0" origin="203, 38" size="60, 60" skip-handle-drawing="false" wheel-inc-value="0.01"/>
-			<view class="CParamDisplay" control-tag="Density" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" max-value="1" min-value="0" origin="203, 100" size="60, 16" text-alignment="center" transparent="false" value-precision="1"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="190, 20" size="56, 12" style-no-frame="true" text-alignment="center" title="Position" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="Position" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="192, 34" size="52, 52" skip-handle-drawing="false"/>
+			<view class="CParamDisplay" control-tag="Position" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" origin="192, 88" size="52, 14" text-alignment="center" value-precision="0"/>
 
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="288, 22" size="70, 14" style-no-frame="true" text-alignment="center" title="Position" transparent="true"/>
-			<view circle-drawing="false" class="CKnob" control-tag="Position" corona-color="accent" corona-drawing="true" corona-inset="8" corona-outline="true" default-value="0.35" handle-color="text" handle-line-width="2" handle-shadow-color="bg" max-value="1" min-value="0" origin="293, 38" size="60, 60" skip-handle-drawing="false" wheel-inc-value="0.01"/>
-			<view class="CParamDisplay" control-tag="Position" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" max-value="1" min-value="0" origin="293, 100" size="60, 16" text-alignment="center" transparent="false" value-precision="0"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="250, 20" size="56, 12" style-no-frame="true" text-alignment="center" title="Jitter" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="Jitter" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="252, 34" size="52, 52" skip-handle-drawing="false"/>
+			<view class="CParamDisplay" control-tag="Jitter" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" origin="252, 88" size="52, 14" text-alignment="center" value-precision="0"/>
 
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="378, 22" size="70, 14" style-no-frame="true" text-alignment="center" title="Jitter" transparent="true"/>
-			<view circle-drawing="false" class="CKnob" control-tag="Jitter" corona-color="accent" corona-drawing="true" corona-inset="8" corona-outline="true" default-value="0.25" handle-color="text" handle-line-width="2" handle-shadow-color="bg" max-value="1" min-value="0" origin="383, 38" size="60, 60" skip-handle-drawing="false" wheel-inc-value="0.01"/>
-			<view class="CParamDisplay" control-tag="Jitter" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" max-value="1" min-value="0" origin="383, 100" size="60, 16" text-alignment="center" transparent="false" value-precision="0"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="310, 20" size="56, 12" style-no-frame="true" text-alignment="center" title="Envelope" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="Envelope" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="312, 34" size="52, 52" skip-handle-drawing="false"/>
 
-			<!-- Row 2 -->
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="108, 122" size="70, 14" style-no-frame="true" text-alignment="center" title="Envelope" transparent="true"/>
-			<view circle-drawing="false" class="CKnob" control-tag="Envelope" corona-color="accent" corona-drawing="true" corona-inset="8" corona-outline="true" default-value="1" handle-color="text" handle-line-width="2" handle-shadow-color="bg" max-value="1" min-value="0" origin="113, 136" size="50, 50" skip-handle-drawing="false" wheel-inc-value="0.01"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="370, 20" size="56, 12" style-no-frame="true" text-alignment="center" title="Smear" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="Smear" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="372, 34" size="52, 52" skip-handle-drawing="false"/>
 
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="198, 122" size="70, 14" style-no-frame="true" text-alignment="center" title="Smear" transparent="true"/>
-			<view circle-drawing="false" class="CKnob" control-tag="Smear" corona-color="accent" corona-drawing="true" corona-inset="8" corona-outline="true" default-value="0.17" handle-color="text" handle-line-width="2" handle-shadow-color="bg" max-value="1" min-value="0" origin="203, 136" size="50, 50" skip-handle-drawing="false" wheel-inc-value="0.01"/>
-
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="288, 148" size="160, 14" style-no-frame="true" text-alignment="left" title="M texture grains · smear stretch" transparent="true"/>
+			<view class="CTextLabel" font="~ NormalFont" font-color="text" mouse-enabled="false" origin="12, 118" size="40, 16" style-no-frame="true" text-alignment="left" title="Mix" transparent="true"/>
+			<view class="CSlider" control-tag="Mix" default-value="0.65" draw-back="true" draw-back-color="slider.back" draw-frame="true" draw-frame-color="frame" draw-value="true" draw-value-color="slider.value" mode="free click" orientation="horizontal" origin="52, 118" size="280, 16" wheel-inc-value="0.01"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="12, 148" size="420, 14" style-no-frame="true" text-alignment="left" title="M texture grains · wet/dry mix" transparent="true"/>
 		</view>
 
-		<!-- Live buffer + grain overlay (Milestone 2) -->
-		<view back-color="panel" class="CTextLabel" font="~ NormalFontBig" font-color="accent" frame-color="panel" frame-width="1" mouse-enabled="false" origin="30, 258" size="72, 16" style-no-frame="false" text-alignment="center" title="Buffer" transparent="false"/>
-		<view class="CView" custom-view-name="WaveformView" mouse-enabled="false" origin="16, 266" size="468, 130" transparent="false"/>
-		<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="16, 398" size="468, 14" style-no-frame="true" text-alignment="left" title="oldest ← ring buffer → newest   ·   bars = active texture grains" transparent="true"/>
+		<view class="CView" custom-view-name="WaveformView" mouse-enabled="false" origin="16, 252" size="448, 130" transparent="false"/>
+		<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="16, 386" size="448, 14" style-no-frame="true" text-alignment="left" title="oldest ← buffer → newest   ·   bars = active grains" transparent="true"/>
+
+		<!-- ========== HARMONY column (right) — analysis / gate (Milestone 3) ========== -->
+		<view background-color="panel" background-color-draw-style="filled and stroked" class="CViewContainer" frame-color="frame" frame-width="1.5" mouse-enabled="true" origin="480, 58" size="448, 178" transparent="false">
+			<view back-color="panel" class="CTextLabel" font="~ NormalFontBig" font-color="accent" frame-color="panel" frame-width="1" mouse-enabled="false" origin="14, -1" size="80, 16" text-alignment="center" title="Harmony" transparent="false"/>
+
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="16, 22" size="80, 12" style-no-frame="true" text-alignment="center" title="Tonality" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="Tonality" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" mouse-enabled="false" origin="30, 36" size="52, 52" skip-handle-drawing="false"/>
+			<view class="CParamDisplay" control-tag="Tonality" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" origin="30, 90" size="52, 14" text-alignment="center" value-precision="2"/>
+
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="96, 22" size="80, 12" style-no-frame="true" text-alignment="center" title="Gate" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="GateAmount" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" mouse-enabled="false" origin="110, 36" size="52, 52" skip-handle-drawing="false"/>
+			<view class="CParamDisplay" control-tag="GateAmount" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" origin="110, 90" size="52, 14" text-alignment="center" value-precision="2"/>
+
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="176, 22" size="80, 12" style-no-frame="true" text-alignment="center" title="Thresh" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="TonalityThresh" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="190, 36" size="52, 52" skip-handle-drawing="false"/>
+
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="256, 22" size="80, 12" style-no-frame="true" text-alignment="center" title="Gate Sens" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="GateSens" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="270, 36" size="52, 52" skip-handle-drawing="false"/>
+
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="336, 22" size="50, 12" style-no-frame="true" text-alignment="center" title="f0 lo" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="F0Low" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="338, 36" size="44, 44" skip-handle-drawing="false"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="386, 22" size="50, 12" style-no-frame="true" text-alignment="center" title="f0 hi" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="F0High" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="388, 36" size="44, 44" skip-handle-drawing="false"/>
+
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="FreezeOnGate" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="16, 120" round-rect-radius="2" size="200, 18" title="Freeze harvest on gate" transparent="false"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="16, 148" size="410, 14" style-no-frame="true" text-alignment="left" title="spectral gate · f0 band 100–1200 Hz default · analysis only" transparent="true"/>
+		</view>
+
+		<view class="CView" custom-view-name="SpectrogramView" mouse-enabled="false" origin="480, 252" size="448, 130" transparent="false"/>
+		<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="480, 386" size="448, 14" style-no-frame="true" text-alignment="left" title="oldest ← spectrogram → newest   ·   low freq at bottom" transparent="true"/>
 	</template>
 	<control-tags>
 		<control-tag name="Mix" tag="0"/>
@@ -70,5 +95,12 @@
 		<control-tag name="Jitter" tag="6"/>
 		<control-tag name="Envelope" tag="7"/>
 		<control-tag name="Smear" tag="8"/>
+		<control-tag name="Tonality" tag="9"/>
+		<control-tag name="GateAmount" tag="10"/>
+		<control-tag name="TonalityThresh" tag="11"/>
+		<control-tag name="GateSens" tag="12"/>
+		<control-tag name="FreezeOnGate" tag="13"/>
+		<control-tag name="F0Low" tag="14"/>
+		<control-tag name="F0High" tag="15"/>
 	</control-tags>
 </vstgui-ui-description>
