@@ -9,6 +9,7 @@ namespace AeolianUnderstory {
 
 class WaveformView;
 class SpectrogramView;
+class HarmonyStatusView;
 
 class Controller : public Steinberg::Vst::EditControllerEx1,
                    public VSTGUI::VST3EditorDelegate
@@ -41,6 +42,7 @@ private:
 	DisplayBridge* mBridge = nullptr;
 	WaveformView* mWaveformView = nullptr;
 	SpectrogramView* mSpectrogramView = nullptr;
+	HarmonyStatusView* mHarmonyStatusView = nullptr;
 };
 
 } // namespace AeolianUnderstory

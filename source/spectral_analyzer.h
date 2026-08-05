@@ -18,6 +18,7 @@ class SpectralAnalyzer
 public:
 	static constexpr int kFftSize = 2048;
 	static constexpr int kHopSize = 512;
+	static constexpr int kMaxPeaks = 8;
 	static constexpr double kPi = 3.14159265358979323846;
 
 	void prepare (double sampleRate)
@@ -36,8 +37,10 @@ public:
 		mTonality = 0.f;
 		mGate = 0.f;
 		mF0Hz = 0.f;
+		mF0Log = 0.f;
 		mLoudness = 0.f;
 		mFlatness = 1.f;
+		mPeakCount = 0;
 	}
 
 	void reset ()
@@ -48,16 +51,19 @@ public:
 		mTonality = 0.f;
 		mGate = 0.f;
 		mF0Hz = 0.f;
+		mF0Log = 0.f;
+		mPeakCount = 0;
 	}
 
 	void setParams (float tonalityThresh, float gateSens, float f0LowHz, float f0HighHz,
-	                bool freezeOnGate)
+	                bool freezeOnGate, float f0SmoothMs)
 	{
 		mTonalityThresh = std::clamp (tonalityThresh, 0.f, 1.f);
 		mGateSens = std::clamp (gateSens, 0.f, 1.f);
 		mF0LowHz = std::max (20.f, f0LowHz);
 		mF0HighHz = std::max (mF0LowHz + 10.f, f0HighHz);
 		mFreezeOnGate = freezeOnGate;
+		mF0SmoothMs = std::clamp (f0SmoothMs, 10.f, 500.f);
 	}
 
 	/** Push mono (or mid) samples; runs analysis on hops. */
@@ -87,6 +93,9 @@ public:
 	bool shouldHarvest () const { return !(mFreezeOnGate && mGate > 0.5f); }
 	float wetScale () const { return 1.f - mGate; } // fade bed toward silence when gated
 	float tonalityThresh () const { return mTonalityThresh; }
+
+	int peakCount () const { return mPeakCount; }
+	const float* peakHz () const { return mPeakHz; }
 
 private:
 	void analyzeFrame (DisplaySnapshot& snap)
@@ -151,22 +160,125 @@ private:
 			}
 		}
 		if (bestBin > 0 && bestMag > mean * 2.5f && mTonality > mTonalityThresh * 0.5f)
-			mF0Hz = static_cast<float> (bestBin * mSampleRate / kFftSize);
-		else
-			mF0Hz *= 0.92f; // decay when unclear
+		{
+			const float instant = static_cast<float> (bestBin * mSampleRate / kFftSize);
+			const float hopSec = static_cast<float> (kHopSize / mSampleRate);
+			const float tau = std::max (0.001f, mF0SmoothMs * 0.001f);
+			const float a = 1.f - std::exp (-hopSec / tau);
+			if (mF0Hz < 20.f)
+			{
+				mF0Hz = instant;
+				mF0Log = std::log2 (instant);
+			}
+			else
+			{
+				const float targetLog = std::log2 (instant);
+				mF0Log += a * (targetLog - mF0Log);
+				mF0Hz = std::pow (2.f, mF0Log);
+			}
+		}
+		else if (mF0Hz > 20.f)
+		{
+			// Hold last estimate; very slow fade if detection stays weak
+			const float hopSec = static_cast<float> (kHopSize / mSampleRate);
+			const float tau = std::max (0.001f, mF0SmoothMs * 0.001f);
+			const float a = 1.f - std::exp (-hopSec / (tau * 4.f));
+			mF0Hz *= (1.f - 0.15f * a);
+			if (mF0Hz > 20.f)
+				mF0Log = std::log2 (mF0Hz);
+			else
+			{
+				mF0Hz = 0.f;
+				mF0Log = 0.f;
+			}
+		}
+
+		extractTopPeaks (binLow, binHigh, mean);
+
+		// Time-domain RMS of this hop (gate was nearly deaf using mean bin mag)
+		double energy = 0.0;
+		for (int i = 0; i < kFftSize; ++i)
+		{
+			const float x = mFifo[static_cast<size_t> ((mFifoPos + i) % kFftSize)];
+			energy += static_cast<double> (x) * static_cast<double> (x);
+		}
+		mRms = static_cast<float> (std::sqrt (energy / kFftSize));
 
 		// Applause / mush gate: loud + spectrally flat
-		const float loudNorm = std::clamp (mLoudness * 8.f, 0.f, 1.f);
-		const float flatGate = mFlatness;
-		const float applause =
-		    loudNorm * flatGate * (0.5f + 0.5f * mGateSens);
-		const float thresh = 0.35f + 0.4f * (1.f - mGateSens);
-		const float targetGate = applause > thresh ? 1.f : 0.f;
-		const float coeff = targetGate > mGate ? 0.08f : 0.03f; // attack faster than release
+		const float loudNorm = std::clamp (mRms * 6.f, 0.f, 1.f);
+		const float flatness = mFlatness;
+		// Higher Gate Sens → easier to trip
+		const float applause = loudNorm * flatness;
+		const float thresh = 0.55f - 0.45f * mGateSens; // sens 0→0.55, sens 1→0.10
+		const float targetGate = (applause > thresh && flatness > (0.45f - 0.25f * mGateSens))
+		                             ? 1.f
+		                             : 0.f;
+		const float coeff = targetGate > mGate ? 0.12f : 0.04f;
 		mGate += coeff * (targetGate - mGate);
 
 		// Push spectrogram column (log-frequency, low→high bottom→top in UI)
 		pushSpectrumColumn (snap, binLow, binHigh, peakMag > 1.0e-8f ? peakMag : 1.f);
+	}
+
+	void extractTopPeaks (int binLow, int binHigh, float mean)
+	{
+		struct Cand
+		{
+			int bin = 0;
+			float mag = 0.f;
+		};
+		Cand cands[64] {};
+		int nCand = 0;
+
+		for (int k = binLow + 1; k < binHigh; ++k)
+		{
+			const float m = mMag[static_cast<size_t> (k)];
+			if (m < mean * 1.8f)
+				continue;
+			if (m >= mMag[static_cast<size_t> (k - 1)] && m > mMag[static_cast<size_t> (k + 1)])
+			{
+				if (nCand < 64)
+					cands[nCand++] = {k, m};
+			}
+		}
+
+		std::sort (cands, cands + nCand, [] (const Cand& a, const Cand& b) { return a.mag > b.mag; });
+
+		mPeakCount = 0;
+		constexpr int kMinBinGap = 4; // ~86 Hz at 44.1k / 2048
+		for (int i = 0; i < nCand && mPeakCount < kMaxPeaks; ++i)
+		{
+			bool near = false;
+			for (int j = 0; j < mPeakCount; ++j)
+			{
+				const int existingBin =
+				    static_cast<int> (mPeakHz[j] * kFftSize / mSampleRate + 0.5);
+				if (std::abs (cands[i].bin - existingBin) < kMinBinGap)
+				{
+					near = true;
+					break;
+				}
+			}
+			if (near)
+				continue;
+			mPeakHz[mPeakCount] =
+			    static_cast<float> (cands[i].bin * mSampleRate / kFftSize);
+			mPeakMag[mPeakCount] = cands[i].mag;
+			++mPeakCount;
+		}
+
+		// Keep peaks sorted low→high for voice assignment
+		for (int i = 0; i < mPeakCount; ++i)
+		{
+			for (int j = i + 1; j < mPeakCount; ++j)
+			{
+				if (mPeakHz[j] < mPeakHz[i])
+				{
+					std::swap (mPeakHz[i], mPeakHz[j]);
+					std::swap (mPeakMag[i], mPeakMag[j]);
+				}
+			}
+		}
 	}
 
 	void pushSpectrumColumn (DisplaySnapshot& snap, int binLow, int binHigh, float peakMag)
@@ -192,6 +304,8 @@ private:
 		snap.gate = mGate;
 		snap.f0Hz = mF0Hz;
 		snap.flatness = mFlatness;
+		snap.specMinHz = 40.f;
+		snap.specMaxHz = std::min (8000.f, static_cast<float> (mSampleRate * 0.45));
 		(void)binLow;
 		(void)binHigh;
 	}
@@ -244,12 +358,19 @@ private:
 	float mF0LowHz = 100.f;
 	float mF0HighHz = 1200.f;
 	bool mFreezeOnGate = true;
+	float mF0SmoothMs = 50.f;
 
 	float mTonality = 0.f;
 	float mGate = 0.f;
 	float mF0Hz = 0.f;
+	float mF0Log = 0.f;
 	float mLoudness = 0.f;
 	float mFlatness = 1.f;
+	float mRms = 0.f;
+
+	float mPeakHz[kMaxPeaks] {};
+	float mPeakMag[kMaxPeaks] {};
+	int mPeakCount = 0;
 };
 
 } // namespace AeolianUnderstory

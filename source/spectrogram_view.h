@@ -104,12 +104,27 @@ public:
 		ctx->setFont (kNormalFontSmall);
 		ctx->drawString (line, CPoint (left + 6, top + 14));
 
+		// Red dot: detected prevailing f0 on the newest column
+		if (snap.f0Hz > 20.f && snap.specMaxHz > snap.specMinHz)
+		{
+			const float t = std::log (snap.f0Hz / snap.specMinHz)
+			                / std::log (snap.specMaxHz / snap.specMinHz);
+			const float tc = std::clamp (t, 0.f, 1.f);
+			const CCoord y = bottom - static_cast<CCoord> (tc) * height;
+			const CCoord x = right - colW * 0.5;
+			ctx->setFillColor (CColor (0xe0, 0x38, 0x38, 0xff));
+			ctx->drawEllipse (CRect (x - 4, y - 4, x + 4, y + 4), kDrawFilled);
+			ctx->setFrameColor (CColor (0xff, 0xcc, 0xcc, 0xff));
+			ctx->setLineWidth (1.0);
+			ctx->drawEllipse (CRect (x - 4, y - 4, x + 4, y + 4), kDrawStroked);
+		}
+
 		if (snap.gate > 0.4f)
 		{
 			ctx->setFillColor (CColor (0xc0, 0x60, 0x40, static_cast<uint8_t> (40 + 80 * snap.gate)));
 			ctx->drawRect (CRect (left, top, right, bottom), kDrawFilled);
 			ctx->setFontColor (CColor (0xe6, 0xe4, 0xdc, 0xff));
-			ctx->drawString ("GATE", CPoint (right - 48, top + 14));
+			ctx->drawString ("MUTE", CPoint (right - 48, top + 14));
 		}
 
 		setDirty (false);

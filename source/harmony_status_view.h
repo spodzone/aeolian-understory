@@ -1,0 +1,107 @@
+#pragma once
+
+#include "display_bridge.h"
+#include "harmony_engine.h"
+
+#include "vstgui/lib/cview.h"
+#include "vstgui/lib/cdrawcontext.h"
+#include "vstgui/lib/cfont.h"
+#include "vstgui/lib/cvstguitimer.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace AeolianUnderstory {
+
+//------------------------------------------------------------------------
+// Live Out range + "Output chord: <note> <pattern>" status line.
+//------------------------------------------------------------------------
+class HarmonyStatusView : public VSTGUI::CView
+{
+public:
+	explicit HarmonyStatusView (const VSTGUI::CRect& size)
+	: CView (size)
+	{
+		mTimer = VSTGUI::owned (new VSTGUI::CVSTGUITimer (
+		    [this] (VSTGUI::CVSTGUITimer*) {
+			    if (isAttached ())
+				    invalid ();
+		    },
+		    100, true));
+	}
+
+	~HarmonyStatusView () override
+	{
+		if (mTimer)
+		{
+			mTimer->stop ();
+			mTimer = nullptr;
+		}
+	}
+
+	void setBridge (DisplayBridge* bridge) { mBridge = bridge; }
+
+	void draw (VSTGUI::CDrawContext* ctx) override
+	{
+		using namespace VSTGUI;
+
+		const CRect r = getViewSize ();
+		ctx->setDrawMode (kAntiAliasing);
+
+		DisplaySnapshot snap;
+		float outLo = 82.41f;
+		float outHi = 1318.51f;
+		float f0 = 0.f;
+		int pattern = kChordMaj;
+		if (mBridge && mBridge->copyLatest (snap))
+		{
+			outLo = snap.outMinHz;
+			outHi = snap.outMaxHz;
+			f0 = snap.f0Hz;
+			pattern = snap.chordPattern;
+		}
+
+		char note[16];
+		hzToNoteName (f0, note, sizeof (note));
+		char loName[16];
+		char hiName[16];
+		hzToNoteName (outLo, loName, sizeof (loName));
+		hzToNoteName (outHi, hiName, sizeof (hiName));
+
+		char line[128];
+		std::snprintf (line, sizeof (line), "Out %s–%s    Output chord: %s %s", loName, hiName, note,
+		               HarmonyEngine::chordPatternName (pattern));
+
+		ctx->setFontColor (CColor (0x8a, 0x91, 0x7f, 0xff));
+		ctx->setFont (kNormalFontSmall);
+		ctx->drawString (line, CPoint (r.left, r.top + 12));
+		setDirty (false);
+	}
+
+	CLASS_METHODS (HarmonyStatusView, CView)
+
+private:
+	static void hzToNoteName (float hz, char* out, size_t n)
+	{
+		if (!out || n == 0)
+			return;
+		if (hz < 20.f)
+		{
+			std::snprintf (out, n, "--");
+			return;
+		}
+		static const char* kNames[12] = {"C",  "C#", "D",  "D#", "E",  "F",
+		                                 "F#", "G",  "G#", "A",  "A#", "B"};
+		const double midi = 69.0 + 12.0 * std::log2 (static_cast<double> (hz) / 440.0);
+		const int m = static_cast<int> (std::lround (midi));
+		const int pc = ((m % 12) + 12) % 12;
+		const int oct = m / 12 - 1;
+		std::snprintf (out, n, "%s%d", kNames[pc], oct);
+	}
+
+	DisplayBridge* mBridge = nullptr;
+	VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> mTimer;
+};
+
+} // namespace AeolianUnderstory

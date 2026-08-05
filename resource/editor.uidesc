@@ -11,15 +11,17 @@
 		<color name="slider.back" rgba="#2c3228ff"/>
 		<color name="slider.value" rgba="#7a945fff"/>
 	</colors>
-	<template background-color="bg" background-color-draw-style="filled" class="CViewContainer" maxSize="944, 430" minSize="944, 430" mouse-enabled="true" name="view" opacity="1" origin="0, 0" size="944, 430" transparent="false">
+	<template background-color="bg" background-color-draw-style="filled" class="CViewContainer" maxSize="944, 520" minSize="944, 520" mouse-enabled="true" name="view" opacity="1" origin="0, 0" size="944, 520" transparent="false">
 		<!-- Header -->
 		<view class="CTextLabel" font="~ NormalFontVeryBig" font-color="text" frame-width="0" mouse-enabled="false" origin="16, 10" size="320, 26" style-no-frame="true" text-alignment="left" title="Aeolian Understory" transparent="true"/>
 		<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" frame-width="0" mouse-enabled="false" origin="16, 36" size="280, 14" style-no-frame="true" text-alignment="left" title="by xylophilist" transparent="true"/>
 		<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="Bypass" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" max-value="1" min-value="0" origin="820, 18" round-rect-radius="2" size="100, 18" title="Bypass" transparent="false"/>
 
 		<!-- ========== TEXTURE column (left) ========== -->
-		<view background-color="panel" background-color-draw-style="filled and stroked" class="CViewContainer" frame-color="frame" frame-width="1.5" mouse-enabled="true" origin="16, 58" size="448, 178" transparent="false">
+		<view background-color="panel" background-color-draw-style="filled and stroked" class="CViewContainer" frame-color="frame" frame-width="1.5" mouse-enabled="true" origin="16, 58" size="448, 248" transparent="false">
 			<view back-color="panel" class="CTextLabel" font="~ NormalFontBig" font-color="accent" frame-color="panel" frame-width="1" mouse-enabled="false" origin="14, -1" size="72, 16" text-alignment="center" title="Texture" transparent="false"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="100, -1" size="28, 16" style-no-frame="true" text-alignment="right" title="Mix" transparent="true"/>
+			<view class="CSlider" control-tag="Mix" default-value="0.65" draw-back="true" draw-back-color="slider.back" draw-frame="true" draw-frame-color="frame" draw-value="true" draw-value-color="slider.value" mode="free click" orientation="horizontal" origin="132, 0" size="300, 14" wheel-inc-value="0.01"/>
 
 			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="10, 20" size="56, 12" style-no-frame="true" text-alignment="center" title="Grains" transparent="true"/>
 			<view circle-drawing="false" class="CKnob" control-tag="Grains" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" default-value="0.3" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="12, 34" size="52, 52" skip-handle-drawing="false" wheel-inc-value="0.02"/>
@@ -47,43 +49,80 @@
 			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="370, 20" size="56, 12" style-no-frame="true" text-alignment="center" title="Smear" transparent="true"/>
 			<view circle-drawing="false" class="CKnob" control-tag="Smear" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="372, 34" size="52, 52" skip-handle-drawing="false"/>
 
-			<view class="CTextLabel" font="~ NormalFont" font-color="text" mouse-enabled="false" origin="12, 118" size="40, 16" style-no-frame="true" text-alignment="left" title="Mix" transparent="true"/>
-			<view class="CSlider" control-tag="Mix" default-value="0.65" draw-back="true" draw-back-color="slider.back" draw-frame="true" draw-frame-color="frame" draw-value="true" draw-value-color="slider.value" mode="free click" orientation="horizontal" origin="52, 118" size="280, 16" wheel-inc-value="0.01"/>
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="12, 148" size="420, 14" style-no-frame="true" text-alignment="left" title="M texture grains · wet/dry mix" transparent="true"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="12, 118" size="420, 14" style-no-frame="true" text-alignment="left" title="M texture grains" transparent="true"/>
 		</view>
 
-		<view class="CView" custom-view-name="WaveformView" mouse-enabled="false" origin="16, 252" size="448, 130" transparent="false"/>
-		<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="16, 386" size="448, 14" style-no-frame="true" text-alignment="left" title="oldest ← buffer → newest   ·   bars = active grains" transparent="true"/>
+		<view class="CView" custom-view-name="WaveformView" mouse-enabled="false" origin="16, 322" size="448, 130" transparent="false"/>
+		<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="16, 456" size="448, 14" style-no-frame="true" text-alignment="left" title="oldest ← buffer → newest   ·   bars = active grains" transparent="true"/>
 
-		<!-- ========== HARMONY column (right) — analysis / gate (Milestone 3) ========== -->
-		<view background-color="panel" background-color-draw-style="filled and stroked" class="CViewContainer" frame-color="frame" frame-width="1.5" mouse-enabled="true" origin="480, 58" size="448, 178" transparent="false">
+		<!-- ========== HARMONY column (right) ========== -->
+		<view background-color="panel" background-color-draw-style="filled and stroked" class="CViewContainer" frame-color="frame" frame-width="1.5" mouse-enabled="true" origin="480, 58" size="448, 248" transparent="false">
 			<view back-color="panel" class="CTextLabel" font="~ NormalFontBig" font-color="accent" frame-color="panel" frame-width="1" mouse-enabled="false" origin="14, -1" size="80, 16" text-alignment="center" title="Harmony" transparent="false"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="108, -1" size="28, 16" style-no-frame="true" text-alignment="right" title="Mix" transparent="true"/>
+			<view class="CSlider" control-tag="HarmonyMix" default-value="0.45" draw-back="true" draw-back-color="slider.back" draw-frame="true" draw-frame-color="frame" draw-value="true" draw-value-color="slider.value" mode="free click" orientation="horizontal" origin="140, 0" size="292, 14" wheel-inc-value="0.01"/>
 
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="16, 22" size="80, 12" style-no-frame="true" text-alignment="center" title="Tonality" transparent="true"/>
-			<view circle-drawing="false" class="CKnob" control-tag="Tonality" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" mouse-enabled="false" origin="30, 36" size="52, 52" skip-handle-drawing="false"/>
-			<view class="CParamDisplay" control-tag="Tonality" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" origin="30, 90" size="52, 14" text-alignment="center" value-precision="2"/>
+			<!-- Gate / analysis meters (compact) -->
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="8, 16" size="48, 10" style-no-frame="true" text-alignment="center" title="Tonality" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="Tonality" corona-color="accent" corona-drawing="true" corona-inset="5" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" mouse-enabled="false" origin="12, 28" size="40, 40" skip-handle-drawing="false"/>
 
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="96, 22" size="80, 12" style-no-frame="true" text-alignment="center" title="Gate" transparent="true"/>
-			<view circle-drawing="false" class="CKnob" control-tag="GateAmount" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" mouse-enabled="false" origin="110, 36" size="52, 52" skip-handle-drawing="false"/>
-			<view class="CParamDisplay" control-tag="GateAmount" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" origin="110, 90" size="52, 14" text-alignment="center" value-precision="2"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="56, 16" size="48, 10" style-no-frame="true" text-alignment="center" title="Applause" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="GateAmount" corona-color="accent" corona-drawing="true" corona-inset="5" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" mouse-enabled="false" origin="60, 28" size="40, 40" skip-handle-drawing="false"/>
 
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="176, 22" size="80, 12" style-no-frame="true" text-alignment="center" title="Thresh" transparent="true"/>
-			<view circle-drawing="false" class="CKnob" control-tag="TonalityThresh" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="190, 36" size="52, 52" skip-handle-drawing="false"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="104, 16" size="48, 10" style-no-frame="true" text-alignment="center" title="Thresh" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="TonalityThresh" corona-color="accent" corona-drawing="true" corona-inset="5" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="108, 28" size="40, 40" skip-handle-drawing="false"/>
 
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="256, 22" size="80, 12" style-no-frame="true" text-alignment="center" title="Gate Sens" transparent="true"/>
-			<view circle-drawing="false" class="CKnob" control-tag="GateSens" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="270, 36" size="52, 52" skip-handle-drawing="false"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="152, 16" size="52, 10" style-no-frame="true" text-alignment="center" title="Sens" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="GateSens" corona-color="accent" corona-drawing="true" corona-inset="5" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="158, 28" size="40, 40" skip-handle-drawing="false"/>
 
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="336, 22" size="50, 12" style-no-frame="true" text-alignment="center" title="f0 lo" transparent="true"/>
-			<view circle-drawing="false" class="CKnob" control-tag="F0Low" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="338, 36" size="44, 44" skip-handle-drawing="false"/>
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="386, 22" size="50, 12" style-no-frame="true" text-alignment="center" title="f0 hi" transparent="true"/>
-			<view circle-drawing="false" class="CKnob" control-tag="F0High" corona-color="accent" corona-drawing="true" corona-inset="7" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="388, 36" size="44, 44" skip-handle-drawing="false"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="208, 16" size="40, 10" style-no-frame="true" text-alignment="center" title="f0 lo" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="F0Low" corona-color="accent" corona-drawing="true" corona-inset="5" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="210, 28" size="36, 36" skip-handle-drawing="false"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="250, 16" size="40, 10" style-no-frame="true" text-alignment="center" title="f0 hi" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="F0High" corona-color="accent" corona-drawing="true" corona-inset="5" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="252, 28" size="36, 36" skip-handle-drawing="false"/>
 
-			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="FreezeOnGate" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="16, 120" round-rect-radius="2" size="200, 18" title="Freeze harvest on gate" transparent="false"/>
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="16, 148" size="410, 14" style-no-frame="true" text-alignment="left" title="spectral gate · f0 band 100–1200 Hz default · analysis only" transparent="true"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="290, 16" size="44, 10" style-no-frame="true" text-alignment="center" title="f0 sm" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="F0Smooth" corona-color="accent" corona-drawing="true" corona-inset="5" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="294, 28" size="36, 36" skip-handle-drawing="false"/>
+
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="FreezeOnGate" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="338, 36" round-rect-radius="2" size="100, 18" title="Freeze" transparent="false"/>
+
+			<!-- Voices + change speed + wave/quantize -->
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="10, 74" size="52, 10" style-no-frame="true" text-alignment="center" title="Voices" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="Voices" corona-color="accent" corona-drawing="true" corona-inset="6" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="14, 86" size="44, 44" skip-handle-drawing="false" wheel-inc-value="0.16"/>
+			<view class="CParamDisplay" control-tag="Voices" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" origin="14, 132" size="44, 14" text-alignment="center" value-precision="0"/>
+
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="70, 86" size="48, 12" style-no-frame="true" text-alignment="left" title="Speed" transparent="true"/>
+			<view class="CSlider" control-tag="ChangeSpeed" default-value="0.52" draw-back="true" draw-back-color="slider.back" draw-frame="true" draw-frame-color="frame" draw-value="true" draw-value-color="slider.value" mode="free click" orientation="horizontal" origin="118, 86" size="200, 14" wheel-inc-value="0.01"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="322, 86" size="110, 12" style-no-frame="true" text-alignment="left" title="slower →" transparent="true"/>
+
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="70, 110" size="40, 12" style-no-frame="true" text-alignment="left" title="Wave" transparent="true"/>
+			<view back-color="panel" class="COptionMenu" control-tag="Wave" font="~ NormalFontSmall" font-color="text" frame-color="frame" frame-width="1" menu-check-style="true" menu-popup-style="true" origin="118, 108" size="90, 18"/>
+
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="216, 110" size="52, 12" style-no-frame="true" text-alignment="left" title="Quantize" transparent="true"/>
+			<view back-color="panel" class="COptionMenu" control-tag="Quantize" font="~ NormalFontSmall" font-color="text" frame-color="frame" frame-width="1" menu-check-style="true" menu-popup-style="true" origin="268, 108" size="120, 18"/>
+
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="392, 74" size="44, 10" style-no-frame="true" text-alignment="center" title="Out lo" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="OutMin" corona-color="accent" corona-drawing="true" corona-inset="5" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="396, 86" size="36, 36" skip-handle-drawing="false"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="392, 122" size="44, 10" style-no-frame="true" text-alignment="center" title="Out hi" transparent="true"/>
+			<view circle-drawing="false" class="CKnob" control-tag="OutMax" corona-color="accent" corona-drawing="true" corona-inset="5" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="396, 134" size="36, 36" skip-handle-drawing="false"/>
+
+			<!-- Chord pattern table -->
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="12, 154" size="200, 12" style-no-frame="true" text-alignment="left" title="Chord patterns" transparent="true"/>
+
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordSus4" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="12, 172" round-rect-radius="2" size="70, 16" title="sus4" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordAdd9" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="90, 172" round-rect-radius="2" size="70, 16" title="add9" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordAdd2" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="168, 172" round-rect-radius="2" size="70, 16" title="add2" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="Chord11" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="246, 172" round-rect-radius="2" size="56, 16" title="11" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordDim" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="310, 172" round-rect-radius="2" size="60, 16" title="dim" transparent="false"/>
+
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordMaj" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="12, 194" round-rect-radius="2" size="70, 16" title="maj" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordMin" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="90, 194" round-rect-radius="2" size="70, 16" title="min" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordSus7" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="168, 194" round-rect-radius="2" size="70, 16" title="sus7" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordAug" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="246, 194" round-rect-radius="2" size="60, 16" title="aug" transparent="false"/>
+
+			<view class="CView" custom-view-name="HarmonyStatusView" mouse-enabled="false" origin="12, 218" size="420, 16" transparent="true"/>
 		</view>
 
-		<view class="CView" custom-view-name="SpectrogramView" mouse-enabled="false" origin="480, 252" size="448, 130" transparent="false"/>
-		<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="480, 386" size="448, 14" style-no-frame="true" text-alignment="left" title="oldest ← spectrogram → newest   ·   low freq at bottom" transparent="true"/>
+		<view class="CView" custom-view-name="SpectrogramView" mouse-enabled="false" origin="480, 322" size="448, 130" transparent="false"/>
+		<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="480, 456" size="448, 14" style-no-frame="true" text-alignment="left" title="oldest ← spectrogram → newest   ·   red dot = f0" transparent="true"/>
 	</template>
 	<control-tags>
 		<control-tag name="Mix" tag="0"/>
@@ -102,5 +141,22 @@
 		<control-tag name="FreezeOnGate" tag="13"/>
 		<control-tag name="F0Low" tag="14"/>
 		<control-tag name="F0High" tag="15"/>
+		<control-tag name="Voices" tag="16"/>
+		<control-tag name="ChangeSpeed" tag="17"/>
+		<control-tag name="Quantize" tag="18"/>
+		<control-tag name="Wave" tag="19"/>
+		<control-tag name="ChordSus4" tag="20"/>
+		<control-tag name="ChordAdd9" tag="21"/>
+		<control-tag name="ChordAdd2" tag="22"/>
+		<control-tag name="Chord11" tag="23"/>
+		<control-tag name="ChordDim" tag="24"/>
+		<control-tag name="ChordMaj" tag="25"/>
+		<control-tag name="ChordMin" tag="26"/>
+		<control-tag name="ChordSus7" tag="27"/>
+		<control-tag name="ChordAug" tag="28"/>
+		<control-tag name="HarmonyMix" tag="29"/>
+		<control-tag name="OutMin" tag="30"/>
+		<control-tag name="OutMax" tag="31"/>
+		<control-tag name="F0Smooth" tag="32"/>
 	</control-tags>
 </vstgui-ui-description>

@@ -39,6 +39,12 @@ struct DisplaySnapshot
 	float gate = 0.f;
 	float f0Hz = 0.f;
 	float flatness = 0.f;
+	float specMinHz = 40.f;
+	float specMaxHz = 8000.f;
+
+	float outMinHz = 82.41f;
+	float outMaxHz = 1318.51f;
+	int chordPattern = 0; // ChordPattern
 };
 
 class DisplayBridge

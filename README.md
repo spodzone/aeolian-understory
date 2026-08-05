@@ -6,7 +6,7 @@ Ambient granular / harmonic bed for lecture and podcast editing, nature recordin
 and anything else that wants a ducked understory rather than a lead. Built for Ardour
 (and other VST3 hosts).
 
-Milestone 3: Texture | Harmony UI — waveform + scrolling spectrogram, spectral tonality/applause gate.
+Milestone 4: harmony voices from floating spectral root, chord patterns, pitch quantize, sine/square/saw.
 
 ## Requirements (macOS)
 
@@ -47,4 +47,4 @@ If an old `GranSynth.vst3` symlink is still in that folder, remove it.
 
 ## What’s next
 
-See [](). Immediate: Milestone 4 — harmony grains + stock progressions.
+See [](). Immediate: Milestone 5 — Follow vs Pattern blend.

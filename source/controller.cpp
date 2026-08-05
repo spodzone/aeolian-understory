@@ -3,6 +3,7 @@
 #include "paramids.h"
 #include "waveform_view.h"
 #include "spectrogram_view.h"
+#include "harmony_status_view.h"
 
 #include "base/source/fstreamer.h"
 #include "public.sdk/source/vst/vstparameters.h"
@@ -58,7 +59,7 @@ tresult PLUGIN_API Controller::initialize (FUnknown* context)
 
 	parameters.addParameter (new BypassParameter (kBypassId));
 
-	setUnit (parameters.addParameter (STR16 ("Mix"), STR16 ("%"), 0, kMixDefault,
+	setUnit (parameters.addParameter (STR16 ("Texture Mix"), STR16 ("%"), 0, kMixDefault,
 	                                Vst::ParameterInfo::kCanAutomate, kMixId, kTextureUnitId),
 	         kTextureUnitId);
 
@@ -130,6 +131,87 @@ tresult PLUGIN_API Controller::initialize (FUnknown* context)
 	             kF0HighDefaultHz, 0, Vst::ParameterInfo::kCanAutomate, kHarmonyUnitId)),
 	         kHarmonyUnitId);
 
+	setUnit (parameters.addParameter (new Vst::RangeParameter (
+	             STR16 ("Voices"), kHarmonyVoicesId, STR16 ("N"),
+	             static_cast<Vst::ParamValue> (kHarmonyVoicesMin),
+	             static_cast<Vst::ParamValue> (kHarmonyVoicesMax),
+	             static_cast<Vst::ParamValue> (kHarmonyVoicesDefault),
+	             kHarmonyVoicesMax - kHarmonyVoicesMin, Vst::ParameterInfo::kCanAutomate,
+	             kHarmonyUnitId)),
+	         kHarmonyUnitId);
+
+	{
+		const double speedDefault =
+		    std::log (kChordChangeDefaultSec / kChordChangeMinSec)
+		    / std::log (kChordChangeMaxSec / kChordChangeMinSec);
+		setUnit (parameters.addParameter (STR16 ("Change Speed"), nullptr, 0, speedDefault,
+		                                Vst::ParameterInfo::kCanAutomate, kChordChangeSpeedId,
+		                                kHarmonyUnitId),
+		         kHarmonyUnitId);
+	}
+
+	setUnit (parameters.addParameter (STR16 ("Harmony Mix"), STR16 ("%"), 0, kHarmonyMixDefault,
+	                                Vst::ParameterInfo::kCanAutomate, kHarmonyMixId,
+	                                kHarmonyUnitId),
+	         kHarmonyUnitId);
+
+	setUnit (parameters.addParameter (new Vst::RangeParameter (
+	             STR16 ("Out Min"), kOutMinId, STR16 ("Hz"), kOutMinMinHz, kOutMinMaxHz,
+	             kOutMinDefaultHz, 0, Vst::ParameterInfo::kCanAutomate, kHarmonyUnitId)),
+	         kHarmonyUnitId);
+
+	setUnit (parameters.addParameter (new Vst::RangeParameter (
+	             STR16 ("Out Max"), kOutMaxId, STR16 ("Hz"), kOutMaxMinHz, kOutMaxMaxHz,
+	             kOutMaxDefaultHz, 0, Vst::ParameterInfo::kCanAutomate, kHarmonyUnitId)),
+	         kHarmonyUnitId);
+
+	setUnit (parameters.addParameter (new Vst::RangeParameter (
+	             STR16 ("f0 Smooth"), kF0SmoothId, STR16 ("ms"), kF0SmoothMinMs, kF0SmoothMaxMs,
+	             kF0SmoothDefaultMs, 0, Vst::ParameterInfo::kCanAutomate, kHarmonyUnitId)),
+	         kHarmonyUnitId);
+
+	{
+		auto* q = new Vst::StringListParameter (
+		    STR16 ("Quantize"), kQuantizeModeId, nullptr,
+		    Vst::ParameterInfo::kCanAutomate | Vst::ParameterInfo::kIsList, kHarmonyUnitId);
+		q->appendString (STR16 ("none"));
+		q->appendString (STR16 ("equal tempered"));
+		q->appendString (STR16 ("just"));
+		q->appendString (STR16 ("A-432"));
+		q->appendString (STR16 ("pythagorean"));
+		q->appendString (STR16 ("tertian"));
+		q->appendString (STR16 ("schismatic"));
+		q->setNormalized (static_cast<Vst::ParamValue> (kQuantizeModeDefault)
+		                  / static_cast<Vst::ParamValue> (kQuantizeModeCount - 1));
+		setUnit (parameters.addParameter (q), kHarmonyUnitId);
+	}
+
+	{
+		auto* w = new Vst::StringListParameter (
+		    STR16 ("Wave"), kWaveformModeId, nullptr,
+		    Vst::ParameterInfo::kCanAutomate | Vst::ParameterInfo::kIsList, kHarmonyUnitId);
+		w->appendString (STR16 ("sine"));
+		w->appendString (STR16 ("square"));
+		w->appendString (STR16 ("sawtooth"));
+		w->setNormalized (0.0);
+		setUnit (parameters.addParameter (w), kHarmonyUnitId);
+	}
+
+	auto addChord = [&] (const Vst::TChar* title, Vst::ParamID id, bool on) {
+		setUnit (parameters.addParameter (title, nullptr, 1, on ? 1.0 : 0.0,
+		                                Vst::ParameterInfo::kCanAutomate, id, kHarmonyUnitId),
+		         kHarmonyUnitId);
+	};
+	addChord (STR16 ("sus4"), kChordSus4Id, (kDefaultChordMask & (1 << 0)) != 0);
+	addChord (STR16 ("add9"), kChordAdd9Id, (kDefaultChordMask & (1 << 1)) != 0);
+	addChord (STR16 ("add2"), kChordAdd2Id, (kDefaultChordMask & (1 << 2)) != 0);
+	addChord (STR16 ("11"), kChord11Id, (kDefaultChordMask & (1 << 3)) != 0);
+	addChord (STR16 ("dim"), kChordDimId, (kDefaultChordMask & (1 << 4)) != 0);
+	addChord (STR16 ("maj"), kChordMajId, (kDefaultChordMask & (1 << 5)) != 0);
+	addChord (STR16 ("min"), kChordMinId, (kDefaultChordMask & (1 << 6)) != 0);
+	addChord (STR16 ("sus7"), kChordSus7Id, (kDefaultChordMask & (1 << 7)) != 0);
+	addChord (STR16 ("aug"), kChordAugId, (kDefaultChordMask & (1 << 8)) != 0);
+
 	return result;
 }
 
@@ -199,6 +281,52 @@ tresult PLUGIN_API Controller::setComponentState (IBStream* state)
 	setParamNormalized (kF0LowId, f0LowN);
 	setParamNormalized (kF0HighId, f0HighN);
 
+	const int voiceSteps = kHarmonyVoicesMax - kHarmonyVoicesMin;
+	float voicesN = static_cast<float> (kHarmonyVoicesDefault - kHarmonyVoicesMin)
+	                / static_cast<float> (voiceSteps);
+	float speedN = static_cast<float> (
+	    std::log (kChordChangeDefaultSec / kChordChangeMinSec)
+	    / std::log (kChordChangeMaxSec / kChordChangeMinSec));
+	float quantN = static_cast<float> (kQuantizeModeDefault)
+	               / static_cast<float> (kQuantizeModeCount - 1);
+	float waveN = 0.f;
+	int32 chordMask = kDefaultChordMask;
+	float harmonyMix = static_cast<float> (kHarmonyMixDefault);
+	float outMinN = static_cast<float> (
+	    normFromPlain (kOutMinDefaultHz, kOutMinMinHz, kOutMinMaxHz));
+	float outMaxN = static_cast<float> (
+	    normFromPlain (kOutMaxDefaultHz, kOutMaxMinHz, kOutMaxMaxHz));
+	float f0SmoothN = static_cast<float> (
+	    normFromPlain (kF0SmoothDefaultMs, kF0SmoothMinMs, kF0SmoothMaxMs));
+	if (streamer.readFloat (voicesN))
+	{
+		streamer.readFloat (speedN);
+		streamer.readFloat (quantN);
+		streamer.readFloat (waveN);
+		streamer.readInt32 (chordMask);
+		streamer.readFloat (harmonyMix);
+		streamer.readFloat (outMinN);
+		streamer.readFloat (outMaxN);
+		streamer.readFloat (f0SmoothN);
+	}
+	setParamNormalized (kHarmonyVoicesId, voicesN);
+	setParamNormalized (kChordChangeSpeedId, speedN);
+	setParamNormalized (kQuantizeModeId, quantN);
+	setParamNormalized (kWaveformModeId, waveN);
+	setParamNormalized (kChordSus4Id, (chordMask & (1 << 0)) ? 1.0 : 0.0);
+	setParamNormalized (kChordAdd9Id, (chordMask & (1 << 1)) ? 1.0 : 0.0);
+	setParamNormalized (kChordAdd2Id, (chordMask & (1 << 2)) ? 1.0 : 0.0);
+	setParamNormalized (kChord11Id, (chordMask & (1 << 3)) ? 1.0 : 0.0);
+	setParamNormalized (kChordDimId, (chordMask & (1 << 4)) ? 1.0 : 0.0);
+	setParamNormalized (kChordMajId, (chordMask & (1 << 5)) ? 1.0 : 0.0);
+	setParamNormalized (kChordMinId, (chordMask & (1 << 6)) ? 1.0 : 0.0);
+	setParamNormalized (kChordSus7Id, (chordMask & (1 << 7)) ? 1.0 : 0.0);
+	setParamNormalized (kChordAugId, (chordMask & (1 << 8)) ? 1.0 : 0.0);
+	setParamNormalized (kHarmonyMixId, harmonyMix);
+	setParamNormalized (kOutMinId, outMinN);
+	setParamNormalized (kOutMaxId, outMaxN);
+	setParamNormalized (kF0SmoothId, f0SmoothN);
+
 	return kResultOk;
 }
 
@@ -219,6 +347,8 @@ void Controller::bindDisplayViews ()
 		mWaveformView->setBridge (mBridge);
 	if (mSpectrogramView)
 		mSpectrogramView->setBridge (mBridge);
+	if (mHarmonyStatusView)
+		mHarmonyStatusView->setBridge (mBridge);
 }
 
 //------------------------------------------------------------------------
@@ -277,6 +407,13 @@ VSTGUI::CView* Controller::createCustomView (VSTGUI::UTF8StringPtr name,
 		view->setBridge (mBridge);
 		return view;
 	}
+	if (name && std::strcmp (name, "HarmonyStatusView") == 0)
+	{
+		auto* view = new HarmonyStatusView (VSTGUI::CRect (0, 0, 420, 16));
+		mHarmonyStatusView = view;
+		view->setBridge (mBridge);
+		return view;
+	}
 	return nullptr;
 }
 
@@ -285,6 +422,7 @@ void Controller::willClose (VSTGUI::VST3Editor* /*editor*/)
 {
 	mWaveformView = nullptr;
 	mSpectrogramView = nullptr;
+	mHarmonyStatusView = nullptr;
 }
 
 } // namespace AeolianUnderstory

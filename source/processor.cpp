@@ -42,6 +42,51 @@ double grainCountToNorm (int count)
 	       / static_cast<double> (steps);
 }
 
+int voicesFromNorm (double norm)
+{
+	const int steps = kHarmonyVoicesMax - kHarmonyVoicesMin;
+	return kHarmonyVoicesMin
+	       + static_cast<int> (std::lround (std::clamp (norm, 0.0, 1.0) * steps));
+}
+
+double voicesToNorm (int count)
+{
+	const int steps = kHarmonyVoicesMax - kHarmonyVoicesMin;
+	return static_cast<double> (std::clamp (count, kHarmonyVoicesMin, kHarmonyVoicesMax)
+	                            - kHarmonyVoicesMin)
+	       / static_cast<double> (steps);
+}
+
+int listIndexFromNorm (double norm, int count)
+{
+	if (count <= 1)
+		return 0;
+	return static_cast<int> (
+	    std::lround (std::clamp (norm, 0.0, 1.0) * static_cast<double> (count - 1)));
+}
+
+double listIndexToNorm (int index, int count)
+{
+	if (count <= 1)
+		return 0.0;
+	return static_cast<double> (std::clamp (index, 0, count - 1))
+	       / static_cast<double> (count - 1);
+}
+
+/** Map normalized 0..1 → seconds with log curve (slow end of travel dominates). */
+double changeSpeedSecFromNorm (double norm)
+{
+	const double t = std::clamp (norm, 0.0, 1.0);
+	return kChordChangeMinSec
+	       * std::pow (kChordChangeMaxSec / kChordChangeMinSec, t);
+}
+
+double changeSpeedNormFromSec (double sec)
+{
+	const double s = std::clamp (sec, kChordChangeMinSec, kChordChangeMaxSec);
+	return std::log (s / kChordChangeMinSec) / std::log (kChordChangeMaxSec / kChordChangeMinSec);
+}
+
 } // namespace
 
 //------------------------------------------------------------------------
@@ -54,6 +99,16 @@ Processor::Processor ()
 	mSmearN = normFromPlain (kSmearDefault, kSmearMin, kSmearMax);
 	mF0LowN = normFromPlain (kF0LowDefaultHz, kF0LowMinHz, kF0LowMaxHz);
 	mF0HighN = normFromPlain (kF0HighDefaultHz, kF0HighMinHz, kF0HighMaxHz);
+	mF0SmoothN = normFromPlain (kF0SmoothDefaultMs, kF0SmoothMinMs, kF0SmoothMaxMs);
+	mHarmonyVoicesN = voicesToNorm (kHarmonyVoicesDefault);
+	mChordChangeSpeedN = changeSpeedNormFromSec (kChordChangeDefaultSec);
+	mQuantizeModeN = listIndexToNorm (kQuantizeModeDefault, kQuantizeModeCount);
+	mWaveformModeN = listIndexToNorm (kWaveformModeDefault, kWaveformModeCount);
+	mOutMinN = normFromPlain (kOutMinDefaultHz, kOutMinMinHz, kOutMinMaxHz);
+	mOutMaxN = normFromPlain (kOutMaxDefaultHz, kOutMaxMinHz, kOutMaxMaxHz);
+
+	for (int i = 0; i < kChordPatternCount; ++i)
+		mChordEnabled[i] = (kDefaultChordMask & (1 << i)) != 0;
 }
 
 //------------------------------------------------------------------------
@@ -74,17 +129,22 @@ tresult PLUGIN_API Processor::setActive (TBool state)
 	if (state)
 	{
 		mEngine.prepare (processSetup.sampleRate, kRingBufferSeconds);
+		mHarmony.prepare (processSetup.sampleRate);
 		mAnalysis.prepare (processSetup.sampleRate);
 		applyEngineParams ();
 		applyAnalysisParams ();
+		applyHarmonyParams ();
 		mWetL.clear ();
 		mWetR.clear ();
+		mHarmL.clear ();
+		mHarmR.clear ();
 		mMonoScratch.clear ();
 		mDisplay.working () = {};
 	}
 	else
 	{
 		mEngine.reset ();
+		mHarmony.reset ();
 		mAnalysis.reset ();
 	}
 	return AudioEffect::setActive (state);
@@ -95,9 +155,11 @@ tresult PLUGIN_API Processor::setupProcessing (Vst::ProcessSetup& newSetup)
 {
 	tresult result = AudioEffect::setupProcessing (newSetup);
 	mEngine.prepare (newSetup.sampleRate, kRingBufferSeconds);
+	mHarmony.prepare (newSetup.sampleRate);
 	mAnalysis.prepare (newSetup.sampleRate);
 	applyEngineParams ();
 	applyAnalysisParams ();
+	applyHarmonyParams ();
 	return result;
 }
 
@@ -126,7 +188,31 @@ void Processor::applyAnalysisParams ()
 	mAnalysis.setParams (
 	    static_cast<float> (mTonalityThresh), static_cast<float> (mGateSens),
 	    static_cast<float> (plainFromNorm (mF0LowN, kF0LowMinHz, kF0LowMaxHz)),
-	    static_cast<float> (plainFromNorm (mF0HighN, kF0HighMinHz, kF0HighMaxHz)), mFreezeOnGate);
+	    static_cast<float> (plainFromNorm (mF0HighN, kF0HighMinHz, kF0HighMaxHz)), mFreezeOnGate,
+	    static_cast<float> (plainFromNorm (mF0SmoothN, kF0SmoothMinMs, kF0SmoothMaxMs)));
+}
+
+//------------------------------------------------------------------------
+uint32_t Processor::chordMaskFromParams () const
+{
+	uint32_t mask = 0;
+	for (int i = 0; i < kChordPatternCount; ++i)
+		if (mChordEnabled[i])
+			mask |= (1u << i);
+	return mask;
+}
+
+//------------------------------------------------------------------------
+void Processor::applyHarmonyParams ()
+{
+	mHarmony.setParams (
+	    voicesFromNorm (mHarmonyVoicesN),
+	    static_cast<float> (changeSpeedSecFromNorm (mChordChangeSpeedN)),
+	    static_cast<QuantizeMode> (listIndexFromNorm (mQuantizeModeN, kQuantizeModeCount)),
+	    static_cast<WaveformMode> (listIndexFromNorm (mWaveformModeN, kWaveformModeCount)),
+	    chordMaskFromParams (),
+	    static_cast<float> (plainFromNorm (mOutMinN, kOutMinMinHz, kOutMinMaxHz)),
+	    static_cast<float> (plainFromNorm (mOutMaxN, kOutMaxMinHz, kOutMaxMaxHz)));
 }
 
 //------------------------------------------------------------------------
@@ -168,6 +254,9 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 					switch (queue->getParameterId ())
 					{
 						case kMixId: mMix = value; break;
+						case kHarmonyMixId: mHarmonyMix = value; break;
+						case kOutMinId: mOutMinN = value; break;
+						case kOutMaxId: mOutMaxN = value; break;
 						case kBypassId: mBypass = (value > 0.5); break;
 						case kGrainCountId: mGrainCountN = value; engineChanged = true; break;
 						case kGrainSizeId: mGrainSizeN = value; engineChanged = true; break;
@@ -181,6 +270,40 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 						case kFreezeOnGateId: mFreezeOnGate = value > 0.5; analysisChanged = true; break;
 						case kF0LowId: mF0LowN = value; analysisChanged = true; break;
 						case kF0HighId: mF0HighN = value; analysisChanged = true; break;
+						case kF0SmoothId: mF0SmoothN = value; analysisChanged = true; break;
+						case kHarmonyVoicesId: mHarmonyVoicesN = value; break;
+						case kChordChangeSpeedId:
+							mChordChangeSpeedN = value;
+							break;
+						case kQuantizeModeId: mQuantizeModeN = value; break;
+						case kWaveformModeId: mWaveformModeN = value; break;
+						case kChordSus4Id:
+							mChordEnabled[kChordSus4] = value > 0.5;
+							break;
+						case kChordAdd9Id:
+							mChordEnabled[kChordAdd9] = value > 0.5;
+							break;
+						case kChordAdd2Id:
+							mChordEnabled[kChordAdd2] = value > 0.5;
+							break;
+						case kChord11Id:
+							mChordEnabled[kChord11] = value > 0.5;
+							break;
+						case kChordDimId:
+							mChordEnabled[kChordDim] = value > 0.5;
+							break;
+						case kChordMajId:
+							mChordEnabled[kChordMaj] = value > 0.5;
+							break;
+						case kChordMinId:
+							mChordEnabled[kChordMin] = value > 0.5;
+							break;
+						case kChordSus7Id:
+							mChordEnabled[kChordSus7] = value > 0.5;
+							break;
+						case kChordAugId:
+							mChordEnabled[kChordAug] = value > 0.5;
+							break;
 						default: break;
 					}
 				}
@@ -192,6 +315,9 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 		applyEngineParams ();
 	if (analysisChanged)
 		applyAnalysisParams ();
+	// Always push harmony params so Voices / Speed stay in sync even if a host
+	// drops a change notification.
+	applyHarmonyParams ();
 
 	if (data.numInputs == 0 || data.numOutputs == 0 || data.numSamples <= 0)
 	{
@@ -216,6 +342,8 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 	{
 		mWetL.resize (static_cast<size_t> (n));
 		mWetR.resize (static_cast<size_t> (n));
+		mHarmL.resize (static_cast<size_t> (n));
+		mHarmR.resize (static_cast<size_t> (n));
 		mMonoScratch.resize (static_cast<size_t> (n));
 	}
 
@@ -228,8 +356,20 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 
 	mAnalysis.process (mMonoScratch.data (), n, mDisplay.working ());
 	mEngine.setHarvestEnabled (mAnalysis.shouldHarvest ());
-	mEngine.setWetScale (mAnalysis.wetScale ());
+	mEngine.setWetScale (1.f); // texture level handled by Texture Mix below
 	mEngine.process (inL, inR, mWetL.data (), mWetR.data (), n);
+
+	// Gate always ducks / mutes harmony; FreezeOnGate only freezes texture harvest.
+	const bool gated = mAnalysis.gate () > 0.3f;
+	const bool allowHarmony =
+	    !gated && mAnalysis.tonality () > mAnalysis.tonalityThresh () * 0.35f;
+	mHarmony.setAnalysis (mAnalysis.f0Hz (), mAnalysis.peakHz (), mAnalysis.peakCount (),
+	                      allowHarmony);
+	mHarmony.process (mHarmL.data (), mHarmR.data (), n);
+
+	const float gateScale = mAnalysis.wetScale ();
+	const float texMix = mBypass ? 0.f : static_cast<float> (mMix);
+	const float harmMix = mBypass ? 0.f : static_cast<float> (mHarmonyMix);
 
 	if (++mDisplayPublishCounter >= 2)
 	{
@@ -237,17 +377,17 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 		publishDisplaySnapshot ();
 	}
 
-	const float mix = mBypass ? 0.f : static_cast<float> (mMix);
-	const float dryGain = 1.f - mix;
-	const float wetGain = mix;
-
 	for (int32 s = 0; s < n; ++s)
 	{
 		const float dL = inL[s];
 		const float dR = inR ? inR[s] : dL;
-		outL[s] = dL * dryGain + mWetL[static_cast<size_t> (s)] * wetGain;
+		const float tL = mWetL[static_cast<size_t> (s)] * texMix * gateScale;
+		const float tR = mWetR[static_cast<size_t> (s)] * texMix * gateScale;
+		const float hL = mHarmL[static_cast<size_t> (s)] * harmMix * gateScale;
+		const float hR = mHarmR[static_cast<size_t> (s)] * harmMix * gateScale;
+		outL[s] = dL * (1.f - texMix) + tL + hL;
 		if (outR)
-			outR[s] = dR * dryGain + mWetR[static_cast<size_t> (s)] * wetGain;
+			outR[s] = dR * (1.f - texMix) + tR + hR;
 	}
 
 	outBus.silenceFlags = 0;
@@ -317,8 +457,41 @@ tresult PLUGIN_API Processor::setState (IBStream* state)
 		mF0HighN = f0HighN;
 	}
 
+	float voicesN = static_cast<float> (voicesToNorm (kHarmonyVoicesDefault));
+	float speedN = static_cast<float> (changeSpeedNormFromSec (kChordChangeDefaultSec));
+	float quantN = static_cast<float> (listIndexToNorm (kQuantizeModeDefault, kQuantizeModeCount));
+	float waveN = static_cast<float> (listIndexToNorm (kWaveformModeDefault, kWaveformModeCount));
+	int32 chordMask = kDefaultChordMask;
+	float harmonyMix = static_cast<float> (kHarmonyMixDefault);
+	float outMinN = static_cast<float> (normFromPlain (kOutMinDefaultHz, kOutMinMinHz, kOutMinMaxHz));
+	float outMaxN = static_cast<float> (normFromPlain (kOutMaxDefaultHz, kOutMaxMinHz, kOutMaxMaxHz));
+	float f0SmoothN =
+	    static_cast<float> (normFromPlain (kF0SmoothDefaultMs, kF0SmoothMinMs, kF0SmoothMaxMs));
+	if (streamer.readFloat (voicesN))
+	{
+		streamer.readFloat (speedN);
+		streamer.readFloat (quantN);
+		streamer.readFloat (waveN);
+		streamer.readInt32 (chordMask);
+		streamer.readFloat (harmonyMix);
+		streamer.readFloat (outMinN);
+		streamer.readFloat (outMaxN);
+		streamer.readFloat (f0SmoothN);
+		mHarmonyVoicesN = voicesN;
+		mChordChangeSpeedN = speedN;
+		mQuantizeModeN = quantN;
+		mWaveformModeN = waveN;
+		mHarmonyMix = harmonyMix;
+		mOutMinN = outMinN;
+		mOutMaxN = outMaxN;
+		mF0SmoothN = f0SmoothN;
+		for (int i = 0; i < kChordPatternCount; ++i)
+			mChordEnabled[i] = (chordMask & (1 << i)) != 0;
+	}
+
 	applyEngineParams ();
 	applyAnalysisParams ();
+	applyHarmonyParams ();
 	return kResultOk;
 }
 
@@ -343,6 +516,15 @@ tresult PLUGIN_API Processor::getState (IBStream* state)
 	streamer.writeInt32 (mFreezeOnGate ? 1 : 0);
 	streamer.writeFloat (static_cast<float> (mF0LowN));
 	streamer.writeFloat (static_cast<float> (mF0HighN));
+	streamer.writeFloat (static_cast<float> (mHarmonyVoicesN));
+	streamer.writeFloat (static_cast<float> (mChordChangeSpeedN));
+	streamer.writeFloat (static_cast<float> (mQuantizeModeN));
+	streamer.writeFloat (static_cast<float> (mWaveformModeN));
+	streamer.writeInt32 (static_cast<int32> (chordMaskFromParams ()));
+	streamer.writeFloat (static_cast<float> (mHarmonyMix));
+	streamer.writeFloat (static_cast<float> (mOutMinN));
+	streamer.writeFloat (static_cast<float> (mOutMaxN));
+	streamer.writeFloat (static_cast<float> (mF0SmoothN));
 	return kResultOk;
 }
 
@@ -355,6 +537,9 @@ void Processor::publishDisplaySnapshot ()
 	work.gate = mAnalysis.gate ();
 	work.f0Hz = mAnalysis.f0Hz ();
 	work.flatness = mAnalysis.flatness ();
+	work.outMinHz = mHarmony.outMinHz ();
+	work.outMaxHz = mHarmony.outMaxHz ();
+	work.chordPattern = mHarmony.currentChord ();
 	mDisplay.publish (work);
 }
 
