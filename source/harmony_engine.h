@@ -86,7 +86,8 @@ public:
 	}
 
 	void setParams (int voices, float changeSpeedSec, QuantizeMode quantize, WaveformMode wave,
-	                uint32_t chordMask, float outMinHz, float outMaxHz)
+	                uint32_t chordMask, float outMinHz, float outMaxHz, float followPatternLfoSec,
+	                bool freezeHarmony)
 	{
 		const int newVoices = std::clamp (voices, 1, kMaxVoices);
 		const bool voicesChanged = newVoices != mVoiceCount;
@@ -105,7 +106,11 @@ public:
 		mOutMinHz = lo;
 		mOutMaxHz = hi;
 
-		if (voicesChanged || quantChanged || maskChanged || rangeChanged)
+		mLfoPeriodSec = std::clamp (followPatternLfoSec, 4.f, 240.f);
+		const bool freezeChanged = freezeHarmony != mFreezeHarmony;
+		mFreezeHarmony = freezeHarmony;
+
+		if (voicesChanged || quantChanged || maskChanged || rangeChanged || freezeChanged)
 			rebuildTargets ();
 	}
 
@@ -123,6 +128,9 @@ public:
 	float outMinHz () const { return mOutMinHz; }
 	float outMaxHz () const { return mOutMaxHz; }
 	float detectedF0Hz () const { return mDetectedF0; }
+	/** 0 = Follow (A), 1 = Pattern (B). */
+	float followPatternBlend () const { return mFollowPatternBlend; }
+	bool freezeHarmony () const { return mFreezeHarmony; }
 
 	static const char* chordPatternName (int pattern)
 	{
@@ -158,14 +166,33 @@ public:
 
 		for (int i = 0; i < numSamples; ++i)
 		{
-			mChangeTimer += invSr;
-			if (mChangeTimer >= static_cast<double> (mChangeSpeedSec))
+			if (!mFreezeHarmony)
 			{
-				mChangeTimer -= static_cast<double> (mChangeSpeedSec);
-				if (mAllowSound)
+				// Triangle LFO 0→1→0 over mLfoPeriodSec (Follow↔Pattern↔Follow)
+				mLfoPhase += invSr / static_cast<double> (mLfoPeriodSec);
+				if (mLfoPhase >= 1.0)
+					mLfoPhase -= std::floor (mLfoPhase);
+				const float t = static_cast<float> (mLfoPhase);
+				mFollowPatternBlend = (t < 0.5f) ? (t * 2.f) : (2.f - t * 2.f);
+
+				// Restep voicing as blend moves (discrete steps — no glissandi)
+				const float blendStep = std::round (mFollowPatternBlend * 5.f) / 5.f;
+				if (std::fabs (blendStep - mLastBlendStep) > 0.01f)
 				{
-					pickNewChord (false);
-					rebuildTargets ();
+					mLastBlendStep = blendStep;
+					if (mAllowSound)
+						rebuildTargets ();
+				}
+
+				mChangeTimer += invSr;
+				if (mChangeTimer >= static_cast<double> (mChangeSpeedSec))
+				{
+					mChangeTimer -= static_cast<double> (mChangeSpeedSec);
+					if (mAllowSound)
+					{
+						pickNewChord (false);
+						rebuildTargets ();
+					}
 				}
 			}
 
@@ -432,8 +459,22 @@ private:
 		return best;
 	}
 
-	/** Choose chord root so detected f0 is a chord tone; prefer near previous root. */
-	void chooseRootFromF0 (const int* semis, int nInt)
+	/** Mode A Follow: detected f0 ≈ root. */
+	float chooseFollowRoot () const
+	{
+		const float f0 = mDetectedF0 > 20.f ? mDetectedF0 : mRootHz;
+		float root = f0;
+		while (root >= mOutMinHz * 2.f)
+			root *= 0.5f;
+		while (root < mOutMinHz)
+			root *= 2.f;
+		while (root * 8.f > mOutMaxHz && root > mOutMinHz)
+			root *= 0.5f;
+		return std::clamp (root, mOutMinHz, mOutMaxHz);
+	}
+
+	/** Mode B Pattern: progression root; f0 pitch-class must be a chord tone. */
+	float choosePatternRoot (const int* semis, int nInt) const
 	{
 		const float f0 = mDetectedF0 > 20.f ? mDetectedF0 : mRootHz;
 		float bestRoot = mRootHz;
@@ -443,12 +484,14 @@ private:
 			const float cand = f0 / std::pow (2.f, static_cast<float> (semis[i]) / 12.f);
 			if (cand < 20.f)
 				continue;
-			// Continuity vs previous root (octave-invariant-ish)
+			// Prefer near previous root (progression continuity)
 			float cont = std::fabs (std::log2 (cand / std::max (20.f, mRootHz)));
 			cont = std::fmod (cont, 1.f);
 			cont = std::min (cont, 1.f - cont);
-			float score = cont * 4.f;
-			// Prefer roots that can sit as bass near outMin
+			float score = cont * 8.f;
+			// Mild preference for non-root chord degrees (pattern leads, not f0-as-root)
+			if (semis[i] == 0)
+				score += 0.35f;
 			float bassGuess = cand;
 			while (bassGuess >= mOutMinHz * 2.f)
 				bassGuess *= 0.5f;
@@ -462,7 +505,13 @@ private:
 				bestRoot = cand;
 			}
 		}
-		mRootHz = bestRoot;
+		return bestRoot;
+	}
+
+	/** Legacy helper kept for nearestChordToneInBand path. */
+	void chooseRootFromF0 (const int* semis, int nInt)
+	{
+		mRootHz = choosePatternRoot (semis, nInt);
 	}
 
 	float foldIntoOctave (float hz, float lo, float hi) const
@@ -512,6 +561,102 @@ private:
 		return best;
 	}
 
+	void buildVoicing (float rootHz, float* targets, int n, bool forceF0InChord) const
+	{
+		int semis[8] {};
+		int nInt = 0;
+		chordIntervals (mCurrentChord, semis, nInt);
+		if (nInt <= 0 || n <= 0)
+			return;
+
+		const float outMin = mOutMinHz;
+		const float outMax = mOutMaxHz;
+
+		float bass = rootHz * pcRatio (0);
+		while (bass >= outMin * 2.f)
+			bass *= 0.5f;
+		while (bass < outMin)
+			bass *= 2.f;
+		while (bass * 8.f > outMax && bass > outMin)
+			bass *= 0.5f;
+		bass = std::clamp (bass, outMin, outMax);
+
+		targets[0] = quantizeHz (bass, rootHz);
+		targets[0] = std::clamp (targets[0], outMin, outMax);
+
+		const float shareLo = std::max (targets[0] * 2.f, outMin);
+		const float shareHi = std::min (targets[0] * 8.f, outMax);
+		const float upperBandLo = std::min (shareLo, shareHi * 0.5f);
+		const float upperBandHi = std::max (shareHi, upperBandLo * 1.5f);
+
+		for (int v = 1; v < n; ++v)
+		{
+			const int deg = semis[v % nInt];
+			float hz = rootHz * pcRatio (deg);
+			hz = foldIntoOctave (hz, upperBandLo, upperBandHi);
+			if (v == 1 && hz < targets[0] * kFifthRatio)
+			{
+				// Use temporary root for band search
+				hz = rootHz * pcRatio (semis[1 % nInt]);
+				hz = foldIntoOctave (hz, upperBandLo, upperBandHi);
+				if (hz < targets[0] * kFifthRatio)
+					hz = std::max (targets[0] * kFifthRatio, upperBandLo);
+			}
+			targets[v] = quantizeHz (hz, rootHz);
+			targets[v] = std::clamp (targets[v], outMin, outMax);
+		}
+
+		if (n > 2)
+		{
+			std::sort (targets + 1, targets + n);
+			const float minGap = std::pow (2.f, 2.f / 12.f);
+			for (int v = 2; v < n; ++v)
+			{
+				if (targets[v] < targets[v - 1] * minGap)
+					targets[v] = std::min (outMax, targets[v - 1] * minGap);
+			}
+		}
+
+		if (n >= 2 && targets[1] < targets[0] * kFifthRatio)
+			targets[1] = std::clamp (std::max (targets[1], targets[0] * kFifthRatio), outMin, outMax);
+
+		if (forceF0InChord)
+		{
+			const float f0q = quantizeHz (mDetectedF0 > 20.f ? mDetectedF0 : targets[0], rootHz);
+			const float f0c = std::clamp (f0q, outMin, outMax);
+			bool hasF0 = false;
+			for (int v = 0; v < n; ++v)
+			{
+				if (std::fabs (std::log2 (targets[v] / f0c)) < 0.03f)
+				{
+					hasF0 = true;
+					break;
+				}
+			}
+			if (!hasF0)
+			{
+				int bestV = 0;
+				float bestErr = 1.e9f;
+				for (int v = 0; v < n; ++v)
+				{
+					const float err = std::fabs (std::log2 (targets[v] / f0c));
+					if (err < bestErr)
+					{
+						bestErr = err;
+						bestV = v;
+					}
+				}
+				if (f0c >= upperBandLo && f0c < upperBandHi && n > 1)
+					bestV = std::clamp (bestV, 1, n - 1);
+				targets[bestV] = f0c;
+			}
+		}
+
+		std::sort (targets, targets + n);
+		if (n >= 2 && targets[1] < targets[0] * kFifthRatio)
+			targets[1] = std::min (outMax, targets[0] * kFifthRatio);
+	}
+
 	void rebuildTargets ()
 	{
 		const float ampTarget = (mAllowSound && mActive) ? 1.f : 0.f;
@@ -525,105 +670,38 @@ private:
 			return;
 		}
 
-		chooseRootFromF0 (semis, nInt);
-
 		const int n = mVoiceCount;
-		const float outMin = mOutMinHz;
-		const float outMax = mOutMaxHz;
+		const float w = std::clamp (mFollowPatternBlend, 0.f, 1.f);
 
-		// Bass alone in the low register.
-		float bass = mRootHz * pcRatio (0);
-		while (bass >= outMin * 2.f)
-			bass *= 0.5f;
-		while (bass < outMin)
-			bass *= 2.f;
-		// Leave room for a two-octave upper cluster above the bass.
-		while (bass * 8.f > outMax && bass > outMin)
-			bass *= 0.5f;
-		bass = std::clamp (bass, outMin, outMax);
+		const float followRoot = chooseFollowRoot ();
+		const float patternRoot = choosePatternRoot (semis, nInt);
 
+		float followTargets[kMaxVoices] {};
+		float patternTargets[kMaxVoices] {};
+		buildVoicing (followRoot, followTargets, n, true);
+		buildVoicing (patternRoot, patternTargets, n, true);
+
+		// Geometric blend of Follow (A) and Pattern (B) voice pitches
 		float targets[kMaxVoices] {};
-		targets[0] = quantizeHz (bass, mRootHz);
-		targets[0] = std::clamp (targets[0], outMin, outMax);
-
-		// Upper voices share two octaves away from the bass: [2×bass, 8×bass].
-		const float shareLo = std::max (targets[0] * 2.f, outMin);
-		const float shareHi = std::min (targets[0] * 8.f, outMax);
-		const float upperBandLo = std::min (shareLo, shareHi * 0.5f);
-		const float upperBandHi = std::max (shareHi, upperBandLo * 1.5f);
-
-		for (int v = 1; v < n; ++v)
-		{
-			const int deg = semis[v % nInt];
-			float hz = mRootHz * pcRatio (deg);
-			hz = foldIntoOctave (hz, upperBandLo, upperBandHi);
-			if (v == 1 && hz < targets[0] * kFifthRatio)
-				hz = nearestChordToneInBand (upperBandLo, upperBandHi, targets[0] * kFifthRatio);
-			targets[v] = quantizeHz (hz, mRootHz);
-			targets[v] = std::clamp (targets[v], outMin, outMax);
-		}
-
-		// Spread upper voices across the shared band (sorted, mild gaps — not full octaves).
-		if (n > 2)
-		{
-			std::sort (targets + 1, targets + n);
-			const float minGap = std::pow (2.f, 2.f / 12.f); // ≥ major second between upper parts
-			for (int v = 2; v < n; ++v)
-			{
-				if (targets[v] < targets[v - 1] * minGap)
-					targets[v] = std::min (outMax, targets[v - 1] * minGap);
-			}
-		}
-
-		// Enforce bass–tenor ≥ P5
-		if (n >= 2 && targets[1] < targets[0] * kFifthRatio)
-		{
-			targets[1] = nearestChordToneInBand (upperBandLo, upperBandHi, targets[0] * kFifthRatio);
-			targets[1] = quantizeHz (targets[1], mRootHz);
-			targets[1] = std::clamp (std::max (targets[1], targets[0] * kFifthRatio), outMin, outMax);
-		}
-
-		// Ensure detected f0 (quantized) is present in some voice
-		const float f0q = quantizeHz (mDetectedF0 > 20.f ? mDetectedF0 : targets[0], mRootHz);
-		const float f0c = std::clamp (f0q, outMin, outMax);
-		bool hasF0 = false;
 		for (int v = 0; v < n; ++v)
 		{
-			if (std::fabs (std::log2 (targets[v] / f0c)) < 0.03f)
-			{
-				hasF0 = true;
-				break;
-			}
+			const float a = std::max (20.f, followTargets[v]);
+			const float b = std::max (20.f, patternTargets[v]);
+			targets[v] = std::pow (2.f, (1.f - w) * std::log2 (a) + w * std::log2 (b));
+			targets[v] = quantizeHz (targets[v], (1.f - w) * followRoot + w * patternRoot);
+			targets[v] = std::clamp (targets[v], mOutMinHz, mOutMaxHz);
 		}
-		if (!hasF0 && n > 0)
-		{
-			int bestV = 0;
-			float bestErr = 1.e9f;
-			for (int v = 0; v < n; ++v)
-			{
-				const float err = std::fabs (std::log2 (targets[v] / f0c));
-				if (err < bestErr)
-				{
-					bestErr = err;
-					bestV = v;
-				}
-			}
-			if (f0c >= upperBandLo && f0c < upperBandHi && n > 1)
-				bestV = std::clamp (bestV, 1, n - 1);
-			targets[bestV] = f0c;
-			if (bestV == 0 && n >= 2 && targets[1] < targets[0] * kFifthRatio)
-				targets[1] = std::min (outMax, std::max (targets[1], targets[0] * kFifthRatio));
-		}
-
-		// Keep ascending order without forcing octave gaps between upper voices.
 		std::sort (targets, targets + n);
 		if (n >= 2 && targets[1] < targets[0] * kFifthRatio)
-			targets[1] = std::min (outMax, targets[0] * kFifthRatio);
+			targets[1] = std::min (mOutMaxHz, targets[0] * kFifthRatio);
+
+		mRootHz = std::pow (2.f, (1.f - w) * std::log2 (std::max (20.f, followRoot))
+		                         + w * std::log2 (std::max (20.f, patternRoot)));
 
 		for (int v = 0; v < n; ++v)
 		{
 			mVoices[v].targetHz = targets[v];
-			mVoices[v].freqHz = targets[v]; // snap — no glide into the new chord
+			mVoices[v].freqHz = targets[v];
 			mVoices[v].targetAmp = ampTarget;
 		}
 		for (int v = n; v < kMaxVoices; ++v)
@@ -645,6 +723,12 @@ private:
 	float mOutMaxHz = 1318.51f;
 	bool mAllowSound = false;
 	bool mActive = false;
+
+	float mLfoPeriodSec = 48.f;
+	double mLfoPhase = 0.0;
+	float mFollowPatternBlend = 0.f; // 0 Follow … 1 Pattern
+	float mLastBlendStep = -1.f;
+	bool mFreezeHarmony = false;
 
 	Voice mVoices[kMaxVoices] {};
 	std::mt19937 mRng {0xAE04U};

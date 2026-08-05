@@ -54,12 +54,16 @@ public:
 		float outHi = 1318.51f;
 		float f0 = 0.f;
 		int pattern = kChordMaj;
+		float blend = 0.f;
+		bool held = false;
 		if (mBridge && mBridge->copyLatest (snap))
 		{
 			outLo = snap.outMinHz;
 			outHi = snap.outMaxHz;
 			f0 = snap.f0Hz;
 			pattern = snap.chordPattern;
+			blend = snap.followPatternBlend;
+			held = snap.freezeHarmony;
 		}
 
 		char note[16];
@@ -69,9 +73,16 @@ public:
 		hzToNoteName (outLo, loName, sizeof (loName));
 		hzToNoteName (outHi, hiName, sizeof (hiName));
 
-		char line[128];
-		std::snprintf (line, sizeof (line), "Out %s–%s    Output chord: %s %s", loName, hiName, note,
-		               HarmonyEngine::chordPatternName (pattern));
+		char line[160];
+		const char* mode = (blend < 0.33f) ? "Follow" : (blend > 0.66f) ? "Pattern" : "Blend";
+		if (held)
+			std::snprintf (line, sizeof (line), "Out %s–%s    Output chord: %s %s    HOLD", loName,
+			               hiName, note, HarmonyEngine::chordPatternName (pattern));
+		else
+			std::snprintf (line, sizeof (line),
+			               "Out %s–%s    Output chord: %s %s    %s %.0f%%", loName, hiName, note,
+			               HarmonyEngine::chordPatternName (pattern), mode,
+			               static_cast<double> (blend * 100.f));
 
 		ctx->setFontColor (CColor (0x8a, 0x91, 0x7f, 0xff));
 		ctx->setFont (kNormalFontSmall);

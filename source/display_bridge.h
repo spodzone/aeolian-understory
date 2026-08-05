@@ -45,6 +45,8 @@ struct DisplaySnapshot
 	float outMinHz = 82.41f;
 	float outMaxHz = 1318.51f;
 	int chordPattern = 0; // ChordPattern
+	float followPatternBlend = 0.f; // 0 Follow … 1 Pattern
+	bool freezeHarmony = false;
 };
 
 class DisplayBridge

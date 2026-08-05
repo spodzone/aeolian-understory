@@ -46,6 +46,8 @@ enum
 	kOutMinId,
 	kOutMaxId,
 	kF0SmoothId,
+	kFollowPatternLfoId,
+	kFreezeHarmonyId,
 
 	kNumParameters
 };
@@ -108,6 +110,11 @@ static constexpr int kQuantizeModeDefault = 1; // equal tempered
 
 static constexpr int kWaveformModeCount = 3;
 static constexpr int kWaveformModeDefault = 0; // sine
+
+// Milestone 5 — Follow↔Pattern LFO period (full A→B→A cycle), seconds
+static constexpr double kFollowPatternLfoMinSec = 8.0;
+static constexpr double kFollowPatternLfoMaxSec = 180.0;
+static constexpr double kFollowPatternLfoDefaultSec = 48.0;
 
 // Default enabled: sus4, add9, maj, min
 static constexpr int kDefaultChordMask = (1 << 0) | (1 << 1) | (1 << 5) | (1 << 6);

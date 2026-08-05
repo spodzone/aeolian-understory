@@ -171,6 +171,21 @@ tresult PLUGIN_API Controller::initialize (FUnknown* context)
 	         kHarmonyUnitId);
 
 	{
+		const double lfoDefault =
+		    std::log (kFollowPatternLfoDefaultSec / kFollowPatternLfoMinSec)
+		    / std::log (kFollowPatternLfoMaxSec / kFollowPatternLfoMinSec);
+		setUnit (parameters.addParameter (STR16 ("Follow↔Pattern LFO"), nullptr, 0, lfoDefault,
+		                                Vst::ParameterInfo::kCanAutomate, kFollowPatternLfoId,
+		                                kHarmonyUnitId),
+		         kHarmonyUnitId);
+	}
+
+	setUnit (parameters.addParameter (STR16 ("Freeze Harmony"), nullptr, 1, 0.0,
+	                                Vst::ParameterInfo::kCanAutomate, kFreezeHarmonyId,
+	                                kHarmonyUnitId),
+	         kHarmonyUnitId);
+
+	{
 		auto* q = new Vst::StringListParameter (
 		    STR16 ("Quantize"), kQuantizeModeId, nullptr,
 		    Vst::ParameterInfo::kCanAutomate | Vst::ParameterInfo::kIsList, kHarmonyUnitId);
@@ -298,6 +313,10 @@ tresult PLUGIN_API Controller::setComponentState (IBStream* state)
 	    normFromPlain (kOutMaxDefaultHz, kOutMaxMinHz, kOutMaxMaxHz));
 	float f0SmoothN = static_cast<float> (
 	    normFromPlain (kF0SmoothDefaultMs, kF0SmoothMinMs, kF0SmoothMaxMs));
+	float lfoN = static_cast<float> (
+	    std::log (kFollowPatternLfoDefaultSec / kFollowPatternLfoMinSec)
+	    / std::log (kFollowPatternLfoMaxSec / kFollowPatternLfoMinSec));
+	int32 freezeHarm = 0;
 	if (streamer.readFloat (voicesN))
 	{
 		streamer.readFloat (speedN);
@@ -308,6 +327,8 @@ tresult PLUGIN_API Controller::setComponentState (IBStream* state)
 		streamer.readFloat (outMinN);
 		streamer.readFloat (outMaxN);
 		streamer.readFloat (f0SmoothN);
+		streamer.readFloat (lfoN);
+		streamer.readInt32 (freezeHarm);
 	}
 	setParamNormalized (kHarmonyVoicesId, voicesN);
 	setParamNormalized (kChordChangeSpeedId, speedN);
@@ -326,6 +347,8 @@ tresult PLUGIN_API Controller::setComponentState (IBStream* state)
 	setParamNormalized (kOutMinId, outMinN);
 	setParamNormalized (kOutMaxId, outMaxN);
 	setParamNormalized (kF0SmoothId, f0SmoothN);
+	setParamNormalized (kFollowPatternLfoId, lfoN);
+	setParamNormalized (kFreezeHarmonyId, freezeHarm != 0 ? 1.0 : 0.0);
 
 	return kResultOk;
 }

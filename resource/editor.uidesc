@@ -90,14 +90,20 @@
 			<view class="CParamDisplay" control-tag="Voices" font="~ NormalFontSmall" font-color="text" frame-color="frame.dim" frame-width="1" origin="14, 132" size="44, 14" text-alignment="center" value-precision="0"/>
 
 			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="70, 86" size="48, 12" style-no-frame="true" text-alignment="left" title="Speed" transparent="true"/>
-			<view class="CSlider" control-tag="ChangeSpeed" default-value="0.52" draw-back="true" draw-back-color="slider.back" draw-frame="true" draw-frame-color="frame" draw-value="true" draw-value-color="slider.value" mode="free click" orientation="horizontal" origin="118, 86" size="200, 14" wheel-inc-value="0.01"/>
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="322, 86" size="110, 12" style-no-frame="true" text-alignment="left" title="slower →" transparent="true"/>
+			<view class="CSlider" control-tag="ChangeSpeed" default-value="0.52" draw-back="true" draw-back-color="slider.back" draw-frame="true" draw-frame-color="frame" draw-value="true" draw-value-color="slider.value" mode="free click" orientation="horizontal" origin="118, 86" size="160, 14" wheel-inc-value="0.01"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="282, 86" size="50, 12" style-no-frame="true" text-alignment="left" title="chord" transparent="true"/>
 
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="70, 110" size="40, 12" style-no-frame="true" text-alignment="left" title="Wave" transparent="true"/>
-			<view back-color="panel" class="COptionMenu" control-tag="Wave" font="~ NormalFontSmall" font-color="text" frame-color="frame" frame-width="1" menu-check-style="true" menu-popup-style="true" origin="118, 108" size="90, 18"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="70, 104" size="48, 12" style-no-frame="true" text-alignment="left" title="LFO" transparent="true"/>
+			<view class="CSlider" control-tag="FollowPatternLfo" default-value="0.55" draw-back="true" draw-back-color="slider.back" draw-frame="true" draw-frame-color="frame" draw-value="true" draw-value-color="slider.value" mode="free click" orientation="horizontal" origin="118, 104" size="160, 14" wheel-inc-value="0.01"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="282, 104" size="36, 12" style-no-frame="true" text-alignment="left" title="A↔B" transparent="true"/>
 
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="216, 110" size="52, 12" style-no-frame="true" text-alignment="left" title="Quantize" transparent="true"/>
-			<view back-color="panel" class="COptionMenu" control-tag="Quantize" font="~ NormalFontSmall" font-color="text" frame-color="frame" frame-width="1" menu-check-style="true" menu-popup-style="true" origin="268, 108" size="120, 18"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="FreezeHarmony" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="70, 122" round-rect-radius="2" size="120, 16" title="Hold harmony" transparent="false"/>
+
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="200, 122" size="40, 12" style-no-frame="true" text-alignment="left" title="Wave" transparent="true"/>
+			<view back-color="panel" class="COptionMenu" control-tag="Wave" font="~ NormalFontSmall" font-color="text" frame-color="frame" frame-width="1" menu-check-style="true" menu-popup-style="true" origin="238, 120" size="70, 18"/>
+
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="314, 122" size="36, 12" style-no-frame="true" text-alignment="left" title="Quant" transparent="true"/>
+			<view back-color="panel" class="COptionMenu" control-tag="Quantize" font="~ NormalFontSmall" font-color="text" frame-color="frame" frame-width="1" menu-check-style="true" menu-popup-style="true" origin="348, 120" size="44, 18"/>
 
 			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="392, 74" size="44, 10" style-no-frame="true" text-alignment="center" title="Out lo" transparent="true"/>
 			<view circle-drawing="false" class="CKnob" control-tag="OutMin" corona-color="accent" corona-drawing="true" corona-inset="5" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="396, 86" size="36, 36" skip-handle-drawing="false"/>
@@ -158,5 +164,7 @@
 		<control-tag name="OutMin" tag="30"/>
 		<control-tag name="OutMax" tag="31"/>
 		<control-tag name="F0Smooth" tag="32"/>
+		<control-tag name="FollowPatternLfo" tag="33"/>
+		<control-tag name="FreezeHarmony" tag="34"/>
 	</control-tags>
 </vstgui-ui-description>

@@ -87,6 +87,20 @@ double changeSpeedNormFromSec (double sec)
 	return std::log (s / kChordChangeMinSec) / std::log (kChordChangeMaxSec / kChordChangeMinSec);
 }
 
+double followPatternLfoSecFromNorm (double norm)
+{
+	const double t = std::clamp (norm, 0.0, 1.0);
+	return kFollowPatternLfoMinSec
+	       * std::pow (kFollowPatternLfoMaxSec / kFollowPatternLfoMinSec, t);
+}
+
+double followPatternLfoNormFromSec (double sec)
+{
+	const double s = std::clamp (sec, kFollowPatternLfoMinSec, kFollowPatternLfoMaxSec);
+	return std::log (s / kFollowPatternLfoMinSec)
+	       / std::log (kFollowPatternLfoMaxSec / kFollowPatternLfoMinSec);
+}
+
 } // namespace
 
 //------------------------------------------------------------------------
@@ -106,6 +120,7 @@ Processor::Processor ()
 	mWaveformModeN = listIndexToNorm (kWaveformModeDefault, kWaveformModeCount);
 	mOutMinN = normFromPlain (kOutMinDefaultHz, kOutMinMinHz, kOutMinMaxHz);
 	mOutMaxN = normFromPlain (kOutMaxDefaultHz, kOutMaxMinHz, kOutMaxMaxHz);
+	mFollowPatternLfoN = followPatternLfoNormFromSec (kFollowPatternLfoDefaultSec);
 
 	for (int i = 0; i < kChordPatternCount; ++i)
 		mChordEnabled[i] = (kDefaultChordMask & (1 << i)) != 0;
@@ -212,7 +227,8 @@ void Processor::applyHarmonyParams ()
 	    static_cast<WaveformMode> (listIndexFromNorm (mWaveformModeN, kWaveformModeCount)),
 	    chordMaskFromParams (),
 	    static_cast<float> (plainFromNorm (mOutMinN, kOutMinMinHz, kOutMinMaxHz)),
-	    static_cast<float> (plainFromNorm (mOutMaxN, kOutMaxMinHz, kOutMaxMaxHz)));
+	    static_cast<float> (plainFromNorm (mOutMaxN, kOutMaxMinHz, kOutMaxMaxHz)),
+	    static_cast<float> (followPatternLfoSecFromNorm (mFollowPatternLfoN)), mFreezeHarmony);
 }
 
 //------------------------------------------------------------------------
@@ -257,6 +273,8 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 						case kHarmonyMixId: mHarmonyMix = value; break;
 						case kOutMinId: mOutMinN = value; break;
 						case kOutMaxId: mOutMaxN = value; break;
+						case kFollowPatternLfoId: mFollowPatternLfoN = value; break;
+						case kFreezeHarmonyId: mFreezeHarmony = value > 0.5; break;
 						case kBypassId: mBypass = (value > 0.5); break;
 						case kGrainCountId: mGrainCountN = value; engineChanged = true; break;
 						case kGrainSizeId: mGrainSizeN = value; engineChanged = true; break;
@@ -467,6 +485,8 @@ tresult PLUGIN_API Processor::setState (IBStream* state)
 	float outMaxN = static_cast<float> (normFromPlain (kOutMaxDefaultHz, kOutMaxMinHz, kOutMaxMaxHz));
 	float f0SmoothN =
 	    static_cast<float> (normFromPlain (kF0SmoothDefaultMs, kF0SmoothMinMs, kF0SmoothMaxMs));
+	float lfoN = static_cast<float> (followPatternLfoNormFromSec (kFollowPatternLfoDefaultSec));
+	int32 freezeHarm = 0;
 	if (streamer.readFloat (voicesN))
 	{
 		streamer.readFloat (speedN);
@@ -477,6 +497,8 @@ tresult PLUGIN_API Processor::setState (IBStream* state)
 		streamer.readFloat (outMinN);
 		streamer.readFloat (outMaxN);
 		streamer.readFloat (f0SmoothN);
+		streamer.readFloat (lfoN);
+		streamer.readInt32 (freezeHarm);
 		mHarmonyVoicesN = voicesN;
 		mChordChangeSpeedN = speedN;
 		mQuantizeModeN = quantN;
@@ -485,6 +507,8 @@ tresult PLUGIN_API Processor::setState (IBStream* state)
 		mOutMinN = outMinN;
 		mOutMaxN = outMaxN;
 		mF0SmoothN = f0SmoothN;
+		mFollowPatternLfoN = lfoN;
+		mFreezeHarmony = freezeHarm != 0;
 		for (int i = 0; i < kChordPatternCount; ++i)
 			mChordEnabled[i] = (chordMask & (1 << i)) != 0;
 	}
@@ -525,6 +549,8 @@ tresult PLUGIN_API Processor::getState (IBStream* state)
 	streamer.writeFloat (static_cast<float> (mOutMinN));
 	streamer.writeFloat (static_cast<float> (mOutMaxN));
 	streamer.writeFloat (static_cast<float> (mF0SmoothN));
+	streamer.writeFloat (static_cast<float> (mFollowPatternLfoN));
+	streamer.writeInt32 (mFreezeHarmony ? 1 : 0);
 	return kResultOk;
 }
 
@@ -540,6 +566,8 @@ void Processor::publishDisplaySnapshot ()
 	work.outMinHz = mHarmony.outMinHz ();
 	work.outMaxHz = mHarmony.outMaxHz ();
 	work.chordPattern = mHarmony.currentChord ();
+	work.followPatternBlend = mHarmony.followPatternBlend ();
+	work.freezeHarmony = mHarmony.freezeHarmony ();
 	mDisplay.publish (work);
 }
 

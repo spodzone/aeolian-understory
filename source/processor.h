@@ -68,6 +68,8 @@ protected:
 	Steinberg::Vst::ParamValue mWaveformModeN = 0;
 	Steinberg::Vst::ParamValue mOutMinN = 0;
 	Steinberg::Vst::ParamValue mOutMaxN = 0;
+	Steinberg::Vst::ParamValue mFollowPatternLfoN = 0;
+	bool mFreezeHarmony = false;
 	bool mChordEnabled[kChordPatternCount] {};
 
 	GrainEngine mEngine;
