@@ -47,6 +47,8 @@ struct DisplaySnapshot
 	int chordPattern = 0; // ChordPattern
 	float followPatternBlend = 0.f; // 0 Follow … 1 Pattern
 	bool freezeHarmony = false;
+	bool midiMode = false;
+	int voiceCount = 4;
 };
 
 class DisplayBridge

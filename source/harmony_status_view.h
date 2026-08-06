@@ -56,6 +56,8 @@ public:
 		int pattern = kChordMaj;
 		float blend = 0.f;
 		bool held = false;
+		bool midi = false;
+		int nVoices = 4;
 		if (mBridge && mBridge->copyLatest (snap))
 		{
 			outLo = snap.outMinHz;
@@ -64,6 +66,8 @@ public:
 			pattern = snap.chordPattern;
 			blend = snap.followPatternBlend;
 			held = snap.freezeHarmony;
+			midi = snap.midiMode;
+			nVoices = std::max (1, snap.voiceCount);
 		}
 
 		char note[16];
@@ -78,6 +82,10 @@ public:
 		if (held)
 			std::snprintf (line, sizeof (line), "Out %s–%s    Output chord: %s %s    HOLD", loName,
 			               hiName, note, HarmonyEngine::chordPatternName (pattern));
+		else if (midi)
+			std::snprintf (line, sizeof (line),
+			               "MIDI OUT active  chord %s %s  ch1–%d  (NOT audio L/R/1 — find Harmony MIDI)",
+			               note, HarmonyEngine::chordPatternName (pattern), nVoices);
 		else
 			std::snprintf (line, sizeof (line),
 			               "Out %s–%s    Output chord: %s %s    %s %.0f%%", loName, hiName, note,

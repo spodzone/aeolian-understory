@@ -25,6 +25,7 @@ enum class WaveformMode : int
 	Sine = 0,
 	Square,
 	Saw,
+	Midi,
 	kCount
 };
 
@@ -136,6 +137,17 @@ public:
 	/** 0 = Follow (A), 1 = Pattern (B). */
 	float followPatternBlend () const { return mFollowPatternBlend; }
 	bool freezeHarmony () const { return mFreezeHarmony; }
+	int voiceCount () const { return mVoiceCount; }
+	bool midiMode () const { return mWave == WaveformMode::Midi; }
+	/** Target pitch for voice v (sorted low→high); 0 if inactive. */
+	float voiceTargetHz (int v) const
+	{
+		if (v < 0 || v >= mVoiceCount)
+			return 0.f;
+		return mVoices[v].targetHz;
+	}
+	/** True when harmony is allowed to sound (not gated / muted). */
+	bool voicesSounding () const { return mAllowSound && mActive; }
 
 	static const char* chordPatternName (int pattern)
 	{
@@ -203,13 +215,14 @@ public:
 
 			float wetL = 0.f;
 			float wetR = 0.f;
+			const bool renderAudio = (mWave != WaveformMode::Midi);
 			for (int v = 0; v < kMaxVoices; ++v)
 			{
 				auto& voice = mVoices[v];
 				voice.freqHz = voice.targetHz; // hard step — never glide pitch
 				voice.amp += (voice.targetAmp - voice.amp) * ampGlide;
 
-				if (v >= n || voice.amp < 1.0e-4f)
+				if (!renderAudio || v >= n || voice.amp < 1.0e-4f)
 					continue;
 
 				const double freq = std::max (20.0, static_cast<double> (voice.freqHz));

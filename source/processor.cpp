@@ -135,6 +135,9 @@ tresult PLUGIN_API Processor::initialize (FUnknown* context)
 
 	addAudioInput (STR16 ("Stereo In"), Vst::SpeakerArr::kStereo);
 	addAudioOutput (STR16 ("Stereo Out"), Vst::SpeakerArr::kStereo);
+	// Event bus: 16 MIDI channels; Ardour maps this to one track MIDI port.
+	// kDefaultActive so hosts enable it without an extra pin-activation step.
+	addEventOutput (STR16 ("Harmony MIDI"), 16, Vst::kMain, Vst::BusInfo::kDefaultActive);
 	return kResultOk;
 }
 
@@ -161,6 +164,7 @@ tresult PLUGIN_API Processor::setActive (TBool state)
 		mEngine.reset ();
 		mHarmony.reset ();
 		mAnalysis.reset ();
+		mMidiOut.reset ();
 	}
 	return AudioEffect::setActive (state);
 }
@@ -377,17 +381,24 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 	mEngine.setWetScale (1.f); // texture level handled by Texture Mix below
 	mEngine.process (inL, inR, mWetL.data (), mWetR.data (), n);
 
-	// Gate always ducks / mutes harmony; FreezeOnGate only freezes texture harvest.
+	// Gate ducks audio bed. MIDI mode keeps voicing alive unless applause is hard-on
+	// (so a silent MIDI path is almost certainly an Ardour routing problem).
 	const bool gated = mAnalysis.gate () > 0.3f;
 	const bool allowHarmony =
-	    !gated && mAnalysis.tonality () > mAnalysis.tonalityThresh () * 0.35f;
+	    mHarmony.midiMode ()
+	        ? (mAnalysis.gate () < 0.85f)
+	        : (!gated && mAnalysis.tonality () > mAnalysis.tonalityThresh () * 0.35f);
 	mHarmony.setAnalysis (mAnalysis.f0Hz (), mAnalysis.peakHz (), mAnalysis.peakCount (),
 	                      allowHarmony);
 	mHarmony.process (mHarmL.data (), mHarmR.data (), n);
 
+	// MIDI out when Wave = midi (internal oscillators already silent).
+	mMidiOut.process (data.outputEvents, mHarmony, mBypass);
+
 	const float gateScale = mAnalysis.wetScale ();
 	const float texMix = mBypass ? 0.f : static_cast<float> (mMix);
-	const float harmMix = mBypass ? 0.f : static_cast<float> (mHarmonyMix);
+	const float harmMix =
+	    (mBypass || mHarmony.midiMode ()) ? 0.f : static_cast<float> (mHarmonyMix);
 
 	if (++mDisplayPublishCounter >= 2)
 	{
@@ -568,6 +579,8 @@ void Processor::publishDisplaySnapshot ()
 	work.chordPattern = mHarmony.currentChord ();
 	work.followPatternBlend = mHarmony.followPatternBlend ();
 	work.freezeHarmony = mHarmony.freezeHarmony ();
+	work.midiMode = mHarmony.midiMode ();
+	work.voiceCount = mHarmony.voiceCount ();
 	mDisplay.publish (work);
 }
 

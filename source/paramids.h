@@ -108,8 +108,13 @@ static constexpr double kChordChangeDefaultSec = 20.0;
 static constexpr int kQuantizeModeCount = 7;
 static constexpr int kQuantizeModeDefault = 1; // equal tempered
 
-static constexpr int kWaveformModeCount = 3;
+static constexpr int kWaveformModeCount = 4;
 static constexpr int kWaveformModeDefault = 0; // sine
+
+// GM melodic programs (0-based) for MIDI out string ensemble defaults
+static constexpr int kGmViolin = 40;
+static constexpr int kGmCello = 42;
+static constexpr int kGmContrabass = 43;
 
 // Milestone 5 — Follow↔Pattern LFO period (full A→B→A cycle), seconds
 static constexpr double kFollowPatternLfoMinSec = 8.0;

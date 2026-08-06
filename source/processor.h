@@ -2,6 +2,7 @@
 
 #include "grain_engine.h"
 #include "harmony_engine.h"
+#include "midi_out.h"
 #include "spectral_analyzer.h"
 #include "display_bridge.h"
 #include "paramids.h"
@@ -75,6 +76,7 @@ protected:
 	GrainEngine mEngine;
 	HarmonyEngine mHarmony;
 	SpectralAnalyzer mAnalysis;
+	MidiOut mMidiOut;
 	DisplayBridge mDisplay;
 	std::vector<float> mWetL;
 	std::vector<float> mWetR;

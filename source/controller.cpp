@@ -208,6 +208,7 @@ tresult PLUGIN_API Controller::initialize (FUnknown* context)
 		w->appendString (STR16 ("sine"));
 		w->appendString (STR16 ("square"));
 		w->appendString (STR16 ("sawtooth"));
+		w->appendString (STR16 ("midi"));
 		w->setNormalized (0.0);
 		setUnit (parameters.addParameter (w), kHarmonyUnitId);
 	}
