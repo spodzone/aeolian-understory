@@ -16,6 +16,7 @@ class GrainEngine
 {
 public:
 	static constexpr int kMaxGrains = 64;
+	static constexpr int kEnvLutSize = 256;
 	static constexpr double kPi = 3.14159265358979323846;
 
 	void prepare (double sampleRate, float bufferSeconds)
@@ -28,8 +29,10 @@ public:
 		mWrite = 0;
 		mFilled = 0;
 		mSpawnAccumulator = 0.0;
+		mActiveCount = 0;
 		for (auto& g : mGrains)
 			g.active = false;
+		rebuildEnvLut ();
 	}
 
 	void reset ()
@@ -39,6 +42,7 @@ public:
 		mWrite = 0;
 		mFilled = 0;
 		mSpawnAccumulator = 0.0;
+		mActiveCount = 0;
 		for (auto& g : mGrains)
 			g.active = false;
 	}
@@ -51,7 +55,14 @@ public:
 		mDensityHz = densityHz;
 		mPosition = std::clamp (position, 0.f, 1.f);
 		mJitter = std::clamp (jitter, 0.f, 1.f);
-		mEnvelope = std::clamp (envelope, 0.f, 1.f);
+		const float env = std::clamp (envelope, 0.f, 1.f);
+		if (std::fabs (env - mEnvelope) > 1.0e-4f)
+		{
+			mEnvelope = env;
+			rebuildEnvLut ();
+		}
+		else
+			mEnvelope = env;
 		mSmear = std::max (1.f, smear);
 	}
 
@@ -64,6 +75,7 @@ public:
 		if (mCapacity <= 0 || !outL || !outR)
 			return;
 
+		const float wetScale = mWetScale;
 		for (int i = 0; i < numSamples; ++i)
 		{
 			const float dryL = inL ? inL[i] : 0.f;
@@ -71,7 +83,9 @@ public:
 
 			mBufferL[static_cast<size_t> (mWrite)] = dryL;
 			mBufferR[static_cast<size_t> (mWrite)] = dryR;
-			mWrite = (mWrite + 1) % mCapacity;
+			++mWrite;
+			if (mWrite >= mCapacity)
+				mWrite = 0;
 			if (mFilled < mCapacity)
 				++mFilled;
 
@@ -82,8 +96,8 @@ public:
 			float wetR = 0.f;
 			renderGrains (wetL, wetR);
 
-			outL[i] = wetL * mWetScale;
-			outR[i] = wetR * mWetScale;
+			outL[i] = wetL * wetScale;
+			outR[i] = wetR * wetScale;
 		}
 	}
 
@@ -105,7 +119,6 @@ public:
 
 		for (int b = 0; b < bins; ++b)
 		{
-			// b=0 oldest, b=bins-1 newest
 			const int ageMax = filled - 1;
 			const int age0 = ageMax - (b * ageMax) / (bins - 1);
 			const int age1 = (b + 1 < bins) ? (ageMax - ((b + 1) * ageMax) / (bins - 1)) : age0;
@@ -130,12 +143,9 @@ public:
 				continue;
 
 			const double t = std::clamp (g.age / g.length, 0.0, 1.0);
-			const float hann = static_cast<float> (0.5 * (1.0 - std::cos (2.0 * kPi * t)));
-			const float env =
-			    (1.f - mEnvelope) * softRect (static_cast<float> (t)) + mEnvelope * hann;
+			const float env = envAt (static_cast<float> (t));
 			const float amp = env * g.gain;
 
-			// Map current source read position and a short window around it into 0..1 display x
 			const float xCentre = ringIndexToNormX (g.srcPos, latest, filled);
 			const double srcWindow = std::max (8.0, (mSizeMs * 0.001) * mSampleRate);
 			const float halfNorm = static_cast<float> (srcWindow * 0.5 / static_cast<double> (filled));
@@ -168,28 +178,15 @@ private:
 
 	void maybeSpawn ()
 	{
-		if (mFilled < 64)
-			return;
-
-		const int active = countActive ();
-		if (active >= mGrainCount)
+		if (mFilled < 64 || mActiveCount >= mGrainCount)
 			return;
 
 		mSpawnAccumulator += mDensityHz / mSampleRate;
-		while (mSpawnAccumulator >= 1.0 && countActive () < mGrainCount)
+		while (mSpawnAccumulator >= 1.0 && mActiveCount < mGrainCount)
 		{
 			mSpawnAccumulator -= 1.0;
 			spawnGrain ();
 		}
-	}
-
-	int countActive () const
-	{
-		int n = 0;
-		for (const auto& g : mGrains)
-			if (g.active)
-				++n;
-		return n;
 	}
 
 	void spawnGrain ()
@@ -208,22 +205,19 @@ private:
 
 		const double sizeSamples = std::max (8.0, (mSizeMs * 0.001) * mSampleRate);
 		const double length = sizeSamples * static_cast<double> (mSmear);
-		const double srcSpan = sizeSamples; // source window consumed over the grain
+		const double srcSpan = sizeSamples;
 
-		// Position: 0 = near the write head (recent), 1 = deepest lookback.
 		const double maxLookback = static_cast<double> (mFilled - 1);
 		const double centreLookback = mPosition * maxLookback;
 		const double jitterSpan = mJitter * maxLookback;
 		const double lookback =
 		    std::clamp (centreLookback + (nextRand () * 2.0 - 1.0) * jitterSpan, 0.0, maxLookback);
 
-		// Start reading lookback samples behind the latest written sample.
 		const double latest = static_cast<double> ((mWrite - 1 + mCapacity) % mCapacity);
 		double start = latest - lookback;
 		while (start < 0.0)
 			start += mCapacity;
 
-		// Keep the read start inside filled history.
 		{
 			const double earliestAllowed = latest - maxLookback + 1.0;
 			start = std::clamp (start, earliestAllowed, latest);
@@ -237,17 +231,22 @@ private:
 		slot->age = 0.0;
 		slot->length = length;
 		slot->srcPos = start;
-		slot->srcInc = srcSpan / length; // smear > 1 → slower crawl through source
+		slot->srcInc = srcSpan / length;
 		slot->gain = 0.6f + 0.4f * static_cast<float> (nextRand ());
 
-		const float pan = static_cast<float> (nextRand () * 2.0 - 1.0); // -1..1
+		const float pan = static_cast<float> (nextRand () * 2.0 - 1.0);
 		const float angle = (pan * 0.5f + 0.5f) * static_cast<float> (0.5 * kPi);
 		slot->panL = std::cos (angle);
 		slot->panR = std::sin (angle);
+		++mActiveCount;
 	}
 
 	void renderGrains (float& wetL, float& wetR)
 	{
+		if (mActiveCount <= 0)
+			return;
+
+		const int cap = mCapacity;
 		for (auto& g : mGrains)
 		{
 			if (!g.active)
@@ -257,13 +256,11 @@ private:
 			if (t >= 1.0)
 			{
 				g.active = false;
+				--mActiveCount;
 				continue;
 			}
 
-			const float hann = static_cast<float> (0.5 * (1.0 - std::cos (2.0 * kPi * t)));
-			// Envelope: 0 ≈ flatter (soft-rect), 1 = full Hann edge drop-off
-			const float env = (1.f - mEnvelope) * softRect (static_cast<float> (t)) + mEnvelope * hann;
-
+			const float env = envAt (static_cast<float> (t));
 			float sL = 0.f;
 			float sR = 0.f;
 			readInterpolated (g.srcPos, sL, sR);
@@ -274,18 +271,23 @@ private:
 
 			g.age += 1.0;
 			g.srcPos += g.srcInc;
-			if (g.srcPos >= mCapacity)
-				g.srcPos -= mCapacity;
+			if (g.srcPos >= cap)
+				g.srcPos -= cap;
 		}
 
-		// Soft ceiling so dense clouds don't explode
-		wetL = std::tanh (wetL * 0.85f);
-		wetR = std::tanh (wetR * 0.85f);
+		wetL = softClip (wetL * 0.85f);
+		wetR = softClip (wetR * 0.85f);
+	}
+
+	/** Cheaper than tanh; similar soft ceiling for dense grain clouds. */
+	static float softClip (float x)
+	{
+		const float ax = std::fabs (x);
+		return x * (27.f + ax) / (27.f + 9.f * ax);
 	}
 
 	static float softRect (float t)
 	{
-		// Short raised-cosine edges (~10% each side), flat middle
 		constexpr float edge = 0.1f;
 		if (t < edge)
 			return 0.5f * (1.f - std::cos (static_cast<float> (kPi) * (t / edge)));
@@ -294,10 +296,38 @@ private:
 		return 1.f;
 	}
 
+	void rebuildEnvLut ()
+	{
+		for (int i = 0; i < kEnvLutSize; ++i)
+		{
+			const float t = static_cast<float> (i) / static_cast<float> (kEnvLutSize - 1);
+			const float hann = static_cast<float> (0.5 * (1.0 - std::cos (2.0 * kPi * t)));
+			mEnvLut[static_cast<size_t> (i)] =
+			    (1.f - mEnvelope) * softRect (t) + mEnvelope * hann;
+		}
+	}
+
+	float envAt (float t) const
+	{
+		t = std::clamp (t, 0.f, 1.f);
+		const float x = t * static_cast<float> (kEnvLutSize - 1);
+		const int i0 = static_cast<int> (x);
+		const int i1 = std::min (i0 + 1, kEnvLutSize - 1);
+		const float frac = x - static_cast<float> (i0);
+		return mEnvLut[static_cast<size_t> (i0)]
+		       + (mEnvLut[static_cast<size_t> (i1)] - mEnvLut[static_cast<size_t> (i0)]) * frac;
+	}
+
 	void readInterpolated (double pos, float& l, float& r) const
 	{
-		const int i0 = static_cast<int> (pos) % mCapacity;
-		const int i1 = (i0 + 1) % mCapacity;
+		int i0 = static_cast<int> (pos);
+		if (i0 >= mCapacity)
+			i0 %= mCapacity;
+		else if (i0 < 0)
+			i0 = (i0 % mCapacity + mCapacity) % mCapacity;
+		int i1 = i0 + 1;
+		if (i1 >= mCapacity)
+			i1 = 0;
 		const float frac = static_cast<float> (pos - std::floor (pos));
 		const float a0 = mBufferL[static_cast<size_t> (i0)];
 		const float a1 = mBufferL[static_cast<size_t> (i1)];
@@ -307,7 +337,6 @@ private:
 		r = b0 + (b1 - b0) * frac;
 	}
 
-	/** Map a ring index to display x: 0 = oldest, 1 = newest. */
 	float ringIndexToNormX (double pos, int latest, int filled) const
 	{
 		if (filled <= 1)
@@ -321,10 +350,7 @@ private:
 		return 1.f - static_cast<float> (age) / static_cast<float> (filled - 1);
 	}
 
-	double nextRand ()
-	{
-		return mDist (mRng);
-	}
+	double nextRand () { return mDist (mRng); }
 
 	double mSampleRate = 44100.0;
 	int mCapacity = 0;
@@ -334,6 +360,7 @@ private:
 	std::vector<float> mBufferR;
 
 	Grain mGrains[kMaxGrains] {};
+	int mActiveCount = 0;
 	int mGrainCount = 20;
 	float mSizeMs = 80.f;
 	float mDensityHz = 12.f;
@@ -341,6 +368,7 @@ private:
 	float mJitter = 0.25f;
 	float mEnvelope = 1.f;
 	float mSmear = 1.5f;
+	float mEnvLut[kEnvLutSize] {};
 	double mSpawnAccumulator = 0.0;
 	bool mHarvestEnabled = true;
 	float mWetScale = 1.f;

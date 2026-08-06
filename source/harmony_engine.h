@@ -81,6 +81,8 @@ public:
 			v.amp = 0.f;
 			v.targetAmp = 0.f;
 		}
+		buildSinTable ();
+		updatePanGains ();
 		pickNewChord (true);
 		rebuildTargets ();
 	}
@@ -121,6 +123,9 @@ public:
 		mLfoPeriodSec = std::clamp (followPatternLfoSec, 4.f, 240.f);
 		const bool freezeChanged = freezeHarmony != mFreezeHarmony;
 		mFreezeHarmony = freezeHarmony;
+
+		if (voicesChanged)
+			updatePanGains ();
 
 		if (voicesChanged || quantChanged || maskChanged || rangeChanged || freezeChanged)
 			rebuildTargets ();
@@ -186,6 +191,7 @@ public:
 		const float ampGlide = static_cast<float> (1.0 - std::exp (-1.0 / (0.05 * mSampleRate)));
 		const int n = mVoiceCount;
 		const float voiceGain = 0.13f;
+		const bool renderAudio = (mWave != WaveformMode::Midi);
 
 		for (int i = 0; i < numSamples; ++i)
 		{
@@ -219,16 +225,23 @@ public:
 				}
 			}
 
-			float wetL = 0.f;
-			float wetR = 0.f;
-			const bool renderAudio = (mWave != WaveformMode::Midi);
+			// Amp glide always (MIDI notes track voice amps via processor)
 			for (int v = 0; v < kMaxVoices; ++v)
 			{
 				auto& voice = mVoices[v];
 				voice.freqHz = voice.targetHz; // hard step — never glide pitch
 				voice.amp += (voice.targetAmp - voice.amp) * ampGlide;
+			}
 
-				if (!renderAudio || v >= n || voice.amp < 1.0e-4f)
+			if (!renderAudio)
+				continue;
+
+			float wetL = 0.f;
+			float wetR = 0.f;
+			for (int v = 0; v < n; ++v)
+			{
+				auto& voice = mVoices[v];
+				if (voice.amp < 1.0e-4f)
 					continue;
 
 				const double freq = std::max (20.0, static_cast<double> (voice.freqHz));
@@ -237,16 +250,12 @@ public:
 					voice.phase -= std::floor (voice.phase);
 
 				const float s = oscSample (voice.phase) * voice.amp * voiceGain;
-				const float pan =
-				    n <= 1 ? 0.f
-				           : (static_cast<float> (v) / static_cast<float> (n - 1)) * 2.f - 1.f;
-				const float angle = (pan * 0.5f + 0.5f) * static_cast<float> (0.5 * kPi);
-				wetL += s * std::cos (angle);
-				wetR += s * std::sin (angle);
+				wetL += s * mPanL[v];
+				wetR += s * mPanR[v];
 			}
 
-			outL[i] = std::tanh (wetL);
-			outR[i] = std::tanh (wetR);
+			outL[i] = softClip (wetL);
+			outR[i] = softClip (wetR);
 		}
 	}
 
@@ -256,6 +265,8 @@ public:
 	}
 
 private:
+	static constexpr int kSinTableSize = 2048;
+
 	struct Voice
 	{
 		double phase = 0.0;
@@ -264,6 +275,47 @@ private:
 		float amp = 0.f;
 		float targetAmp = 0.f;
 	};
+
+	/** Same rational soft-clip as grains — cheaper than tanh. */
+	static float softClip (float x)
+	{
+		const float ax = std::fabs (x);
+		return x * (27.f + ax) / (27.f + 9.f * ax);
+	}
+
+	void buildSinTable ()
+	{
+		for (int i = 0; i <= kSinTableSize; ++i)
+		{
+			const double t = static_cast<double> (i) / static_cast<double> (kSinTableSize);
+			mSinTable[static_cast<size_t> (i)] = static_cast<float> (std::sin (kTwoPi * t));
+		}
+	}
+
+	void updatePanGains ()
+	{
+		const int n = mVoiceCount;
+		for (int v = 0; v < kMaxVoices; ++v)
+		{
+			const float pan =
+			    n <= 1 ? 0.f
+			           : (static_cast<float> (v) / static_cast<float> (n - 1)) * 2.f - 1.f;
+			const float angle = (pan * 0.5f + 0.5f) * static_cast<float> (0.5 * kPi);
+			mPanL[v] = std::cos (angle);
+			mPanR[v] = std::sin (angle);
+		}
+	}
+
+	float sinLookup (double phase) const
+	{
+		const double x = phase * static_cast<double> (kSinTableSize);
+		int i0 = static_cast<int> (x);
+		const float frac = static_cast<float> (x - static_cast<double> (i0));
+		i0 &= (kSinTableSize - 1);
+		const int i1 = (i0 + 1) & (kSinTableSize - 1);
+		return mSinTable[static_cast<size_t> (i0)]
+		       + (mSinTable[static_cast<size_t> (i1)] - mSinTable[static_cast<size_t> (i0)]) * frac;
+	}
 
 	float oscSample (double phase) const
 	{
@@ -275,7 +327,7 @@ private:
 				return static_cast<float> (2.0 * phase - 1.0) * 0.7f;
 			case WaveformMode::Sine:
 			default:
-				return static_cast<float> (std::sin (kTwoPi * phase));
+				return sinLookup (phase);
 		}
 	}
 
@@ -808,6 +860,9 @@ private:
 	bool mFreezeHarmony = false;
 
 	Voice mVoices[kMaxVoices] {};
+	float mPanL[kMaxVoices] {};
+	float mPanR[kMaxVoices] {};
+	float mSinTable[kSinTableSize + 1] {};
 	std::mt19937 mRng {0xAE04U};
 	std::uniform_real_distribution<double> mDist {0.0, 1.0};
 };

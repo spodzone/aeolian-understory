@@ -32,8 +32,9 @@ public:
 			mWindow[static_cast<size_t> (i)] =
 			    static_cast<float> (0.5 * (1.0 - std::cos (2.0 * kPi * i / (kFftSize - 1))));
 		mTime.resize (kFftSize);
-		mFreq.resize (kFftSize);
 		mMag.resize (kFftSize / 2);
+		buildTwiddles ();
+		buildSpecBinMap ();
 		mTonality = 0.f;
 		mGate = 0.f;
 		mF0Hz = 0.f;
@@ -75,7 +76,7 @@ public:
 		for (int i = 0; i < numSamples; ++i)
 		{
 			mFifo[static_cast<size_t> (mFifoPos)] = mono[i];
-			mFifoPos = (mFifoPos + 1) % kFftSize;
+			mFifoPos = (mFifoPos + 1) & (kFftSize - 1); // kFftSize is power of two
 			if (++mHopCounter >= kHopSize)
 			{
 				mHopCounter = 0;
@@ -98,18 +99,55 @@ public:
 	const float* peakHz () const { return mPeakHz; }
 
 private:
+	void buildTwiddles ()
+	{
+		mTwiddles.clear ();
+		for (int len = 2; len <= kFftSize; len <<= 1)
+		{
+			std::vector<std::complex<float>> stage (static_cast<size_t> (len / 2));
+			const float ang = static_cast<float> (-2.0 * kPi / len);
+			const std::complex<float> wlen (std::cos (ang), std::sin (ang));
+			std::complex<float> w (1.f, 0.f);
+			for (int j = 0; j < len / 2; ++j)
+			{
+				stage[static_cast<size_t> (j)] = w;
+				w *= wlen;
+			}
+			mTwiddles.push_back (std::move (stage));
+		}
+	}
+
+	void buildSpecBinMap ()
+	{
+		const int rows = DisplaySnapshot::kSpecRows;
+		const float minHz = 40.f;
+		const float maxHz = std::min (8000.f, static_cast<float> (mSampleRate * 0.45));
+		mSpecMinHz = minHz;
+		mSpecMaxHz = maxHz;
+		for (int r = 0; r < rows; ++r)
+		{
+			const float t = static_cast<float> (r) / static_cast<float> (rows - 1);
+			const float hz = minHz * std::pow (maxHz / minHz, t);
+			mSpecBin[static_cast<size_t> (r)] =
+			    std::clamp (static_cast<int> (hz * kFftSize / mSampleRate), 1, kFftSize / 2 - 1);
+		}
+	}
+
 	void analyzeFrame (DisplaySnapshot& snap)
 	{
-		// Unwind FIFO into time buffer with window
+		// Unwind FIFO into time buffer with window (in-place FFT target)
+		double energy = 0.0;
 		for (int i = 0; i < kFftSize; ++i)
 		{
-			const int idx = (mFifoPos + i) % kFftSize;
+			const int idx = (mFifoPos + i) & (kFftSize - 1);
+			const float x = mFifo[static_cast<size_t> (idx)];
+			energy += static_cast<double> (x) * static_cast<double> (x);
 			mTime[static_cast<size_t> (i)] =
-			    std::complex<float> (mFifo[static_cast<size_t> (idx)] * mWindow[static_cast<size_t> (i)],
-			                         0.f);
+			    std::complex<float> (x * mWindow[static_cast<size_t> (i)], 0.f);
 		}
+		mRms = static_cast<float> (std::sqrt (energy / kFftSize));
 
-		fft (mTime, mFreq);
+		fftInPlace (mTime);
 
 		double sum = 0.0;
 		double logSum = 0.0;
@@ -117,8 +155,9 @@ private:
 		float peakMag = 0.f;
 		for (int k = 1; k < kFftSize / 2; ++k)
 		{
-			const float re = mFreq[static_cast<size_t> (k)].real ();
-			const float im = mFreq[static_cast<size_t> (k)].imag ();
+			const float re = mTime[static_cast<size_t> (k)].real ();
+			const float im = mTime[static_cast<size_t> (k)].imag ();
+			// Avoid sqrt for peak search / flatness: store |z|, but compute via hypot once
 			const float mag = std::sqrt (re * re + im * im);
 			mMag[static_cast<size_t> (k)] = mag;
 			sum += mag;
@@ -195,15 +234,6 @@ private:
 
 		extractTopPeaks (binLow, binHigh, mean);
 
-		// Time-domain RMS of this hop (gate was nearly deaf using mean bin mag)
-		double energy = 0.0;
-		for (int i = 0; i < kFftSize; ++i)
-		{
-			const float x = mFifo[static_cast<size_t> ((mFifoPos + i) % kFftSize)];
-			energy += static_cast<double> (x) * static_cast<double> (x);
-		}
-		mRms = static_cast<float> (std::sqrt (energy / kFftSize));
-
 		// Applause / mush gate: loud + spectrally flat
 		const float loudNorm = std::clamp (mRms * 6.f, 0.f, 1.f);
 		const float flatness = mFlatness;
@@ -217,7 +247,7 @@ private:
 		mGate += coeff * (targetGate - mGate);
 
 		// Push spectrogram column (log-frequency, low→high bottom→top in UI)
-		pushSpectrumColumn (snap, binLow, binHigh, peakMag > 1.0e-8f ? peakMag : 1.f);
+		pushSpectrumColumn (snap, peakMag > 1.0e-8f ? peakMag : 1.f);
 	}
 
 	void extractTopPeaks (int binLow, int binHigh, float mean)
@@ -281,19 +311,15 @@ private:
 		}
 	}
 
-	void pushSpectrumColumn (DisplaySnapshot& snap, int binLow, int binHigh, float peakMag)
+	void pushSpectrumColumn (DisplaySnapshot& snap, float peakMag)
 	{
 		const int col = snap.specWrite % DisplaySnapshot::kSpecCols;
 		const int rows = DisplaySnapshot::kSpecRows;
+		const float invPeak = 1.f / peakMag;
 		for (int r = 0; r < rows; ++r)
 		{
-			// log map across full useful spectrum (not only f0 band) for visual richness
-			const float t = static_cast<float> (r) / static_cast<float> (rows - 1);
-			const float minHz = 40.f;
-			const float maxHz = std::min (8000.f, static_cast<float> (mSampleRate * 0.45));
-			const float hz = minHz * std::pow (maxHz / minHz, t);
-			const int k = std::clamp (static_cast<int> (hz * kFftSize / mSampleRate), 1, kFftSize / 2 - 1);
-			float v = mMag[static_cast<size_t> (k)] / peakMag;
+			const int k = mSpecBin[static_cast<size_t> (r)];
+			float v = mMag[static_cast<size_t> (k)] * invPeak;
 			v = std::clamp (v, 0.f, 1.f);
 			v = std::pow (v, 0.55f); // mild gamma for visibility
 			snap.spectrum[col * rows + r] = v;
@@ -304,18 +330,14 @@ private:
 		snap.gate = mGate;
 		snap.f0Hz = mF0Hz;
 		snap.flatness = mFlatness;
-		snap.specMinHz = 40.f;
-		snap.specMaxHz = std::min (8000.f, static_cast<float> (mSampleRate * 0.45));
-		(void)binLow;
-		(void)binHigh;
+		snap.specMinHz = mSpecMinHz;
+		snap.specMaxHz = mSpecMaxHz;
 	}
 
-	static void fft (const std::vector<std::complex<float>>& in,
-	                 std::vector<std::complex<float>>& out)
+	void fftInPlace (std::vector<std::complex<float>>& a) const
 	{
-		const int n = static_cast<int> (in.size ());
-		out = in;
-		// Bit-reverse
+		const int n = kFftSize;
+		// Bit-reverse permutation
 		for (int i = 1, j = 0; i < n; ++i)
 		{
 			int bit = n >> 1;
@@ -323,22 +345,22 @@ private:
 				j ^= bit;
 			j ^= bit;
 			if (i < j)
-				std::swap (out[static_cast<size_t> (i)], out[static_cast<size_t> (j)]);
+				std::swap (a[static_cast<size_t> (i)], a[static_cast<size_t> (j)]);
 		}
-		for (int len = 2; len <= n; len <<= 1)
+
+		int stageIdx = 0;
+		for (int len = 2; len <= n; len <<= 1, ++stageIdx)
 		{
-			const float ang = static_cast<float> (-2.0 * kPi / len);
-			const std::complex<float> wlen (std::cos (ang), std::sin (ang));
+			const auto& tw = mTwiddles[static_cast<size_t> (stageIdx)];
+			const int half = len / 2;
 			for (int i = 0; i < n; i += len)
 			{
-				std::complex<float> w (1.f, 0.f);
-				for (int j = 0; j < len / 2; ++j)
+				for (int j = 0; j < half; ++j)
 				{
-					auto u = out[static_cast<size_t> (i + j)];
-					auto v = out[static_cast<size_t> (i + j + len / 2)] * w;
-					out[static_cast<size_t> (i + j)] = u + v;
-					out[static_cast<size_t> (i + j + len / 2)] = u - v;
-					w *= wlen;
+					auto u = a[static_cast<size_t> (i + j)];
+					auto v = a[static_cast<size_t> (i + j + half)] * tw[static_cast<size_t> (j)];
+					a[static_cast<size_t> (i + j)] = u + v;
+					a[static_cast<size_t> (i + j + half)] = u - v;
 				}
 			}
 		}
@@ -350,8 +372,11 @@ private:
 	int mHopCounter = 0;
 	std::vector<float> mWindow;
 	std::vector<std::complex<float>> mTime;
-	std::vector<std::complex<float>> mFreq;
+	std::vector<std::vector<std::complex<float>>> mTwiddles;
 	std::vector<float> mMag;
+	int mSpecBin[DisplaySnapshot::kSpecRows] {};
+	float mSpecMinHz = 40.f;
+	float mSpecMaxHz = 8000.f;
 
 	float mTonalityThresh = 0.45f;
 	float mGateSens = 0.55f;
