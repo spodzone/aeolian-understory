@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <vstgui-ui-description version="1">
 	<colors>
-		<color name="bg" rgba="#1a1d18ff"/>
-		<color name="panel" rgba="#232820ff"/>
-		<color name="frame" rgba="#6d8258ff"/>
-		<color name="frame.dim" rgba="#3d4636ff"/>
-		<color name="text" rgba="#e6e4dcff"/>
-		<color name="text.dim" rgba="#8a917fff"/>
-		<color name="accent" rgba="#a8c086ff"/>
-		<color name="slider.back" rgba="#2c3228ff"/>
-		<color name="slider.value" rgba="#7a945fff"/>
+		<!-- Cerulean navy from DSC01583; bright cool-white type; no olive/purple -->
+		<color name="bg" rgba="#071a30ff"/>
+		<color name="panel" rgba="#0a2240b8"/>
+		<color name="panel.solid" rgba="#0a2240ff"/>
+		<color name="frame" rgba="#9ec8ecff"/>
+		<color name="frame.dim" rgba="#4a6e94ff"/>
+		<color name="text" rgba="#f8fbffff"/>
+		<color name="text.dim" rgba="#c8dcf0ff"/>
+		<color name="accent" rgba="#c4e4ffff"/>
+		<color name="slider.back" rgba="#071a30bb"/>
+		<color name="slider.value" rgba="#7ab4e8ff"/>
 	</colors>
-	<template background-color="bg" background-color-draw-style="filled" class="CViewContainer" maxSize="944, 520" minSize="944, 520" mouse-enabled="true" name="view" opacity="1" origin="0, 0" size="944, 520" transparent="false">
+	<template background-color="bg" background-color-draw-style="filled" bitmap="bg.understory" class="CViewContainer" maxSize="944, 520" minSize="944, 520" mouse-enabled="true" name="view" opacity="1" origin="0, 0" size="944, 520" transparent="false">
 		<!-- Header -->
 		<view class="CTextLabel" font="~ NormalFontVeryBig" font-color="text" frame-width="0" mouse-enabled="false" origin="16, 10" size="320, 26" style-no-frame="true" text-alignment="left" title="Aeolian Understory" transparent="true"/>
 		<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" frame-width="0" mouse-enabled="false" origin="16, 36" size="280, 14" style-no-frame="true" text-alignment="left" title="by xylophilist" transparent="true"/>
@@ -19,7 +21,7 @@
 
 		<!-- ========== TEXTURE column (left) ========== -->
 		<view background-color="panel" background-color-draw-style="filled and stroked" class="CViewContainer" frame-color="frame" frame-width="1.5" mouse-enabled="true" origin="16, 58" size="448, 248" transparent="false">
-			<view back-color="panel" class="CTextLabel" font="~ NormalFontBig" font-color="accent" frame-color="panel" frame-width="1" mouse-enabled="false" origin="14, -1" size="72, 16" text-alignment="center" title="Texture" transparent="false"/>
+			<view back-color="panel.solid" class="CTextLabel" font="~ NormalFontBig" font-color="accent" frame-color="panel.solid" frame-width="1" mouse-enabled="false" origin="14, -1" size="72, 16" text-alignment="center" title="Texture" transparent="false"/>
 			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="100, -1" size="28, 16" style-no-frame="true" text-alignment="right" title="Mix" transparent="true"/>
 			<view class="CSlider" control-tag="Mix" default-value="0.65" draw-back="true" draw-back-color="slider.back" draw-frame="true" draw-frame-color="frame" draw-value="true" draw-value-color="slider.value" mode="free click" orientation="horizontal" origin="132, 0" size="300, 14" wheel-inc-value="0.01"/>
 
@@ -57,7 +59,7 @@
 
 		<!-- ========== HARMONY column (right) ========== -->
 		<view background-color="panel" background-color-draw-style="filled and stroked" class="CViewContainer" frame-color="frame" frame-width="1.5" mouse-enabled="true" origin="480, 58" size="448, 248" transparent="false">
-			<view back-color="panel" class="CTextLabel" font="~ NormalFontBig" font-color="accent" frame-color="panel" frame-width="1" mouse-enabled="false" origin="14, -1" size="80, 16" text-alignment="center" title="Harmony" transparent="false"/>
+			<view back-color="panel.solid" class="CTextLabel" font="~ NormalFontBig" font-color="accent" frame-color="panel.solid" frame-width="1" mouse-enabled="false" origin="14, -1" size="80, 16" text-alignment="center" title="Harmony" transparent="false"/>
 			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="108, -1" size="28, 16" style-no-frame="true" text-alignment="right" title="Mix" transparent="true"/>
 			<view class="CSlider" control-tag="HarmonyMix" default-value="0.45" draw-back="true" draw-back-color="slider.back" draw-frame="true" draw-frame-color="frame" draw-value="true" draw-value-color="slider.value" mode="free click" orientation="horizontal" origin="140, 0" size="292, 14" wheel-inc-value="0.01"/>
 
@@ -167,4 +169,8 @@
 		<control-tag name="FollowPatternLfo" tag="33"/>
 		<control-tag name="FreezeHarmony" tag="34"/>
 	</control-tags>
+	<bitmaps>
+		<bitmap name="bg.understory" path="bg_understory.jpg"/>
+		<bitmap name="bg.understory#2x" path="bg_understory_2x.jpg" scale-factor="2"/>
+	</bitmaps>
 </vstgui-ui-description>

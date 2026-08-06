@@ -93,7 +93,7 @@ public:
 			               HarmonyEngine::chordPatternName (pattern), mode,
 			               static_cast<double> (blend * 100.f));
 
-		ctx->setFontColor (CColor (0x8a, 0x91, 0x7f, 0xff));
+		ctx->setFontColor (CColor (0xc8, 0xdc, 0xf0, 0xff));
 		ctx->setFont (kNormalFontSmall);
 		ctx->drawString (line, CPoint (r.left, r.top + 12));
 		setDirty (false);

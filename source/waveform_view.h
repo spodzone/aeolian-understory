@@ -44,19 +44,19 @@ public:
 		const CRect r = getViewSize ();
 		ctx->setDrawMode (kAntiAliasing);
 
-		// Background
-		ctx->setFillColor (CColor (0x1a, 0x1d, 0x18, 0xff));
+		// Background (lighter blue glass over photo)
+		ctx->setFillColor (CColor (0x07, 0x1a, 0x30, 0xc8));
 		ctx->drawRect (r, kDrawFilled);
 
 		// Frame
-		ctx->setFrameColor (CColor (0x6d, 0x82, 0x58, 0xff));
+		ctx->setFrameColor (CColor (0x9e, 0xc8, 0xec, 0xff));
 		ctx->setLineWidth (1.5);
 		ctx->drawRect (r, kDrawStroked);
 
 		DisplaySnapshot snap;
 		if (!mBridge || !mBridge->copyLatest (snap) || snap.numBins < 2)
 		{
-			ctx->setFontColor (CColor (0x8a, 0x91, 0x7f, 0xff));
+			ctx->setFontColor (CColor (0xc8, 0xdc, 0xf0, 0xff));
 			ctx->setFont (kNormalFontSmall);
 			ctx->drawString ("buffer", r.getCenter ());
 			setDirty (false);
@@ -80,25 +80,25 @@ public:
 			const CCoord ampH = halfH * std::min (1.f, g.amp * 0.9f + 0.15f);
 			CRect gr (x0, midY - ampH, std::max (x1, x0 + 1.0), midY + ampH);
 
-			const uint8_t alpha = static_cast<uint8_t> (40 + 140 * std::min (1.f, g.amp));
-			ctx->setFillColor (CColor (0xa8, 0xc0, 0x86, alpha));
+			const uint8_t alpha = static_cast<uint8_t> (50 + 160 * std::min (1.f, g.amp));
+			ctx->setFillColor (CColor (0xc4, 0xe4, 0xff, alpha));
 			ctx->drawRect (gr, kDrawFilled);
 
 			// Playhead tick at grain centre
 			const CCoord xc = (x0 + x1) * 0.5;
-			ctx->setFrameColor (CColor (0xe6, 0xe4, 0xdc, static_cast<uint8_t> (80 + 150 * g.amp)));
+			ctx->setFrameColor (CColor (0xf8, 0xfb, 0xff, static_cast<uint8_t> (120 + 135 * g.amp)));
 			ctx->setLineWidth (1.0);
 			ctx->drawLine (CPoint (xc, midY - ampH), CPoint (xc, midY + ampH));
 		}
 
 		// Midline
-		ctx->setFrameColor (CColor (0x3d, 0x46, 0x36, 0xff));
+		ctx->setFrameColor (CColor (0x4a, 0x6e, 0x94, 0xff));
 		ctx->setLineWidth (1.0);
 		ctx->drawLine (CPoint (left, midY), CPoint (right, midY));
 
 		// Waveform (mirrored peaks)
-		ctx->setFrameColor (CColor (0xa8, 0xc0, 0x86, 0xff));
-		ctx->setLineWidth (1.0);
+		ctx->setFrameColor (CColor (0xe8, 0xf4, 0xff, 0xff));
+		ctx->setLineWidth (1.25);
 
 		auto yFor = [&] (float peak) {
 			const float p = std::min (1.f, peak * 1.4f);
@@ -118,7 +118,7 @@ public:
 		}
 
 		// Soft fill between upper envelope and midline
-		ctx->setFillColor (CColor (0xa8, 0xc0, 0x86, 0x28));
+		ctx->setFillColor (CColor (0xc4, 0xe4, 0xff, 0x40));
 		for (int b = 0; b < snap.numBins; ++b)
 		{
 			const CCoord x = left + (static_cast<CCoord> (b) / (snap.numBins - 1)) * width;
@@ -127,7 +127,7 @@ public:
 		}
 
 		// "now" edge marker (newest = right)
-		ctx->setFrameColor (CColor (0xe6, 0xe4, 0xdc, 0x66));
+		ctx->setFrameColor (CColor (0xf8, 0xfb, 0xff, 0x99));
 		ctx->setLineWidth (1.0);
 		ctx->drawLine (CPoint (right - 1, top), CPoint (right - 1, bottom));
 

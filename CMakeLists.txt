@@ -59,6 +59,8 @@ target_link_libraries(AeolianUnderstory
 smtg_target_add_plugin_resources(AeolianUnderstory
     RESOURCES
         resource/editor.uidesc
+        resource/bg_understory.jpg
+        resource/bg_understory_2x.jpg
 )
 
 smtg_target_configure_version_file(AeolianUnderstory)
