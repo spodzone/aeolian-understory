@@ -6,6 +6,9 @@
 #include <random>
 #include <vector>
 
+#include "paramids.h"
+#include "pitch_utils.h"
+
 namespace AeolianUnderstory {
 
 enum class QuantizeMode : int
@@ -42,6 +45,9 @@ enum ChordPattern : int
 	kChordAug,
 	kChordPatternCount
 };
+
+static_assert (kChordPatternCount == kNumChordPatterns,
+               "ChordPattern count must match kNumChordPatterns in paramids.h");
 
 //------------------------------------------------------------------------
 // Persistent N-voice oscillator harmony: chord pitch-classes fitted into
@@ -246,7 +252,7 @@ public:
 
 	static uint32_t defaultChordMask ()
 	{
-		return (1u << kChordSus4) | (1u << kChordAdd9) | (1u << kChordMaj) | (1u << kChordMin);
+		return static_cast<uint32_t> (kDefaultChordMask);
 	}
 
 private:
@@ -360,8 +366,7 @@ private:
 
 	static float snapEqual (float hz, float aRef)
 	{
-		const double midi = 69.0 + 12.0 * std::log2 (static_cast<double> (hz) / aRef);
-		return static_cast<float> (aRef * std::pow (2.0, (std::round (midi) - 69.0) / 12.0));
+		return snapEqualTemperament (hz, aRef);
 	}
 
 	static float ratioFromSemisJust (int semis)
@@ -548,8 +553,8 @@ private:
 		for (int i = 0; i < nPc; ++i)
 			pcMask[pcs[i]] = true;
 
-		const double midiLo = 69.0 + 12.0 * std::log2 (static_cast<double> (mOutMinHz) / 440.0);
-		const double midiHi = 69.0 + 12.0 * std::log2 (static_cast<double> (mOutMaxHz) / 440.0);
+		const double midiLo = hzToMidi (static_cast<double> (mOutMinHz));
+		const double midiHi = hzToMidi (static_cast<double> (mOutMaxHz));
 		const int m0 = static_cast<int> (std::floor (midiLo));
 		const int m1 = static_cast<int> (std::ceil (midiHi));
 
@@ -558,7 +563,7 @@ private:
 			const int pc = ((m % 12) + 12) % 12;
 			if (!pcMask[pc])
 				continue;
-			float hz = static_cast<float> (440.0 * std::pow (2.0, (m - 69.0) / 12.0));
+			float hz = static_cast<float> (midiToHz (static_cast<double> (m)));
 			hz = quantizeHz (hz, rootHz);
 			if (hz < mOutMinHz - 0.5f || hz > mOutMaxHz + 0.5f)
 				continue;

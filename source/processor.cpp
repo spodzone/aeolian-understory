@@ -1,6 +1,7 @@
 #include "processor.h"
 #include "cids.h"
 #include "paramids.h"
+#include "param_utils.h"
 
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
@@ -14,94 +15,6 @@
 using namespace Steinberg;
 
 namespace AeolianUnderstory {
-
-namespace {
-
-double normFromPlain (double plain, double minV, double maxV)
-{
-	if (maxV <= minV)
-		return 0.0;
-	return std::clamp ((plain - minV) / (maxV - minV), 0.0, 1.0);
-}
-
-double plainFromNorm (double norm, double minV, double maxV)
-{
-	return minV + std::clamp (norm, 0.0, 1.0) * (maxV - minV);
-}
-
-int grainCountFromNorm (double norm)
-{
-	const int steps = kGrainCountMax - kGrainCountMin;
-	return kGrainCountMin + static_cast<int> (std::lround (std::clamp (norm, 0.0, 1.0) * steps));
-}
-
-double grainCountToNorm (int count)
-{
-	const int steps = kGrainCountMax - kGrainCountMin;
-	return static_cast<double> (std::clamp (count, kGrainCountMin, kGrainCountMax) - kGrainCountMin)
-	       / static_cast<double> (steps);
-}
-
-int voicesFromNorm (double norm)
-{
-	const int steps = kHarmonyVoicesMax - kHarmonyVoicesMin;
-	return kHarmonyVoicesMin
-	       + static_cast<int> (std::lround (std::clamp (norm, 0.0, 1.0) * steps));
-}
-
-double voicesToNorm (int count)
-{
-	const int steps = kHarmonyVoicesMax - kHarmonyVoicesMin;
-	return static_cast<double> (std::clamp (count, kHarmonyVoicesMin, kHarmonyVoicesMax)
-	                            - kHarmonyVoicesMin)
-	       / static_cast<double> (steps);
-}
-
-int listIndexFromNorm (double norm, int count)
-{
-	if (count <= 1)
-		return 0;
-	return static_cast<int> (
-	    std::lround (std::clamp (norm, 0.0, 1.0) * static_cast<double> (count - 1)));
-}
-
-double listIndexToNorm (int index, int count)
-{
-	if (count <= 1)
-		return 0.0;
-	return static_cast<double> (std::clamp (index, 0, count - 1))
-	       / static_cast<double> (count - 1);
-}
-
-/** Map normalized 0..1 → seconds with log curve (slow end of travel dominates). */
-double changeSpeedSecFromNorm (double norm)
-{
-	const double t = std::clamp (norm, 0.0, 1.0);
-	return kChordChangeMinSec
-	       * std::pow (kChordChangeMaxSec / kChordChangeMinSec, t);
-}
-
-double changeSpeedNormFromSec (double sec)
-{
-	const double s = std::clamp (sec, kChordChangeMinSec, kChordChangeMaxSec);
-	return std::log (s / kChordChangeMinSec) / std::log (kChordChangeMaxSec / kChordChangeMinSec);
-}
-
-double followPatternLfoSecFromNorm (double norm)
-{
-	const double t = std::clamp (norm, 0.0, 1.0);
-	return kFollowPatternLfoMinSec
-	       * std::pow (kFollowPatternLfoMaxSec / kFollowPatternLfoMinSec, t);
-}
-
-double followPatternLfoNormFromSec (double sec)
-{
-	const double s = std::clamp (sec, kFollowPatternLfoMinSec, kFollowPatternLfoMaxSec);
-	return std::log (s / kFollowPatternLfoMinSec)
-	       / std::log (kFollowPatternLfoMaxSec / kFollowPatternLfoMinSec);
-}
-
-} // namespace
 
 //------------------------------------------------------------------------
 Processor::Processor ()
@@ -122,8 +35,7 @@ Processor::Processor ()
 	mOutMaxN = normFromPlain (kOutMaxDefaultHz, kOutMaxMinHz, kOutMaxMaxHz);
 	mFollowPatternLfoN = followPatternLfoNormFromSec (kFollowPatternLfoDefaultSec);
 
-	for (int i = 0; i < kChordPatternCount; ++i)
-		mChordEnabled[i] = (kDefaultChordMask & (1 << i)) != 0;
+	unpackChordMask (static_cast<uint32_t> (kDefaultChordMask), mChordEnabled);
 }
 
 //------------------------------------------------------------------------
@@ -214,11 +126,7 @@ void Processor::applyAnalysisParams ()
 //------------------------------------------------------------------------
 uint32_t Processor::chordMaskFromParams () const
 {
-	uint32_t mask = 0;
-	for (int i = 0; i < kChordPatternCount; ++i)
-		if (mChordEnabled[i])
-			mask |= (1u << i);
-	return mask;
+	return packChordMask (mChordEnabled);
 }
 
 //------------------------------------------------------------------------
@@ -271,7 +179,14 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 				int32 numPoints = queue->getPointCount ();
 				if (numPoints > 0 && queue->getPoint (numPoints - 1, sampleOffset, value) == kResultTrue)
 				{
-					switch (queue->getParameterId ())
+					const Vst::ParamID pid = queue->getParameterId ();
+					int chordIdx = 0;
+					if (chordParamIndex (static_cast<int> (pid), chordIdx))
+					{
+						mChordEnabled[chordIdx] = value > 0.5;
+					}
+					else
+					switch (pid)
 					{
 						case kMixId: mMix = value; break;
 						case kHarmonyMixId: mHarmonyMix = value; break;
@@ -299,33 +214,6 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 							break;
 						case kQuantizeModeId: mQuantizeModeN = value; break;
 						case kWaveformModeId: mWaveformModeN = value; break;
-						case kChordSus4Id:
-							mChordEnabled[kChordSus4] = value > 0.5;
-							break;
-						case kChordAdd9Id:
-							mChordEnabled[kChordAdd9] = value > 0.5;
-							break;
-						case kChordAdd2Id:
-							mChordEnabled[kChordAdd2] = value > 0.5;
-							break;
-						case kChord11Id:
-							mChordEnabled[kChord11] = value > 0.5;
-							break;
-						case kChordDimId:
-							mChordEnabled[kChordDim] = value > 0.5;
-							break;
-						case kChordMajId:
-							mChordEnabled[kChordMaj] = value > 0.5;
-							break;
-						case kChordMinId:
-							mChordEnabled[kChordMin] = value > 0.5;
-							break;
-						case kChordSus7Id:
-							mChordEnabled[kChordSus7] = value > 0.5;
-							break;
-						case kChordAugId:
-							mChordEnabled[kChordAug] = value > 0.5;
-							break;
 						default: break;
 					}
 				}
@@ -520,8 +408,7 @@ tresult PLUGIN_API Processor::setState (IBStream* state)
 		mF0SmoothN = f0SmoothN;
 		mFollowPatternLfoN = lfoN;
 		mFreezeHarmony = freezeHarm != 0;
-		for (int i = 0; i < kChordPatternCount; ++i)
-			mChordEnabled[i] = (chordMask & (1 << i)) != 0;
+		unpackChordMask (static_cast<uint32_t> (chordMask), mChordEnabled);
 	}
 
 	applyEngineParams ();

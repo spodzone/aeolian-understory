@@ -31,6 +31,8 @@ smtg_add_vst3plugin(AeolianUnderstory
     source/version.h
     source/cids.h
     source/paramids.h
+    source/param_utils.h
+    source/pitch_utils.h
     source/bypass_parameter.h
     source/display_bridge.h
     source/grain_engine.h

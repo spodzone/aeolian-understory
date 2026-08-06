@@ -2,6 +2,7 @@
 
 #include "display_bridge.h"
 #include "harmony_engine.h"
+#include "pitch_utils.h"
 
 #include "vstgui/lib/cview.h"
 #include "vstgui/lib/cdrawcontext.h"
@@ -101,24 +102,6 @@ public:
 	CLASS_METHODS (HarmonyStatusView, CView)
 
 private:
-	static void hzToNoteName (float hz, char* out, size_t n)
-	{
-		if (!out || n == 0)
-			return;
-		if (hz < 20.f)
-		{
-			std::snprintf (out, n, "--");
-			return;
-		}
-		static const char* kNames[12] = {"C",  "C#", "D",  "D#", "E",  "F",
-		                                 "F#", "G",  "G#", "A",  "A#", "B"};
-		const double midi = 69.0 + 12.0 * std::log2 (static_cast<double> (hz) / 440.0);
-		const int m = static_cast<int> (std::lround (midi));
-		const int pc = ((m % 12) + 12) % 12;
-		const int oct = m / 12 - 1;
-		std::snprintf (out, n, "%s%d", kNames[pc], oct);
-	}
-
 	DisplayBridge* mBridge = nullptr;
 	VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> mTimer;
 };

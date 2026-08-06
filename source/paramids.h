@@ -111,6 +111,9 @@ static constexpr int kQuantizeModeDefault = 1; // equal tempered
 static constexpr int kWaveformModeCount = 4;
 static constexpr int kWaveformModeDefault = 0; // sine
 
+// Must match ChordPattern enum length in harmony_engine.h
+static constexpr int kNumChordPatterns = 9;
+
 // GM melodic programs (0-based) for MIDI out string ensemble defaults
 static constexpr int kGmViolin = 40;
 static constexpr int kGmCello = 42;

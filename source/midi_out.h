@@ -2,6 +2,7 @@
 
 #include "harmony_engine.h"
 #include "paramids.h"
+#include "pitch_utils.h"
 
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
@@ -126,13 +127,7 @@ public:
 
 	static int hzToMidiPitch (float hz)
 	{
-		if (hz < 20.f)
-			return -1;
-		const double midi = 69.0 + 12.0 * std::log2 (static_cast<double> (hz) / 440.0);
-		const int p = static_cast<int> (std::lround (midi));
-		if (p < 0 || p > 127)
-			return -1;
-		return p;
+		return AeolianUnderstory::hzToMidiPitch (hz);
 	}
 
 private:

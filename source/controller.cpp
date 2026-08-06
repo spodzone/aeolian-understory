@@ -1,6 +1,7 @@
 #include "controller.h"
 #include "bypass_parameter.h"
 #include "paramids.h"
+#include "param_utils.h"
 #include "waveform_view.h"
 #include "spectrogram_view.h"
 #include "harmony_status_view.h"
@@ -20,13 +21,6 @@ using namespace Steinberg;
 namespace AeolianUnderstory {
 
 namespace {
-
-double normFromPlain (double plain, double minV, double maxV)
-{
-	if (maxV <= minV)
-		return 0.0;
-	return std::clamp ((plain - minV) / (maxV - minV), 0.0, 1.0);
-}
 
 void setUnit (Vst::Parameter* p, Vst::UnitID id)
 {
@@ -141,9 +135,7 @@ tresult PLUGIN_API Controller::initialize (FUnknown* context)
 	         kHarmonyUnitId);
 
 	{
-		const double speedDefault =
-		    std::log (kChordChangeDefaultSec / kChordChangeMinSec)
-		    / std::log (kChordChangeMaxSec / kChordChangeMinSec);
+		const double speedDefault = changeSpeedNormFromSec (kChordChangeDefaultSec);
 		setUnit (parameters.addParameter (STR16 ("Change Speed"), nullptr, 0, speedDefault,
 		                                Vst::ParameterInfo::kCanAutomate, kChordChangeSpeedId,
 		                                kHarmonyUnitId),
@@ -171,9 +163,7 @@ tresult PLUGIN_API Controller::initialize (FUnknown* context)
 	         kHarmonyUnitId);
 
 	{
-		const double lfoDefault =
-		    std::log (kFollowPatternLfoDefaultSec / kFollowPatternLfoMinSec)
-		    / std::log (kFollowPatternLfoMaxSec / kFollowPatternLfoMinSec);
+		const double lfoDefault = followPatternLfoNormFromSec (kFollowPatternLfoDefaultSec);
 		setUnit (parameters.addParameter (STR16 ("Follow↔Pattern LFO"), nullptr, 0, lfoDefault,
 		                                Vst::ParameterInfo::kCanAutomate, kFollowPatternLfoId,
 		                                kHarmonyUnitId),
@@ -196,8 +186,7 @@ tresult PLUGIN_API Controller::initialize (FUnknown* context)
 		q->appendString (STR16 ("pythagorean"));
 		q->appendString (STR16 ("tertian"));
 		q->appendString (STR16 ("schismatic"));
-		q->setNormalized (static_cast<Vst::ParamValue> (kQuantizeModeDefault)
-		                  / static_cast<Vst::ParamValue> (kQuantizeModeCount - 1));
+		q->setNormalized (listIndexToNorm (kQuantizeModeDefault, kQuantizeModeCount));
 		setUnit (parameters.addParameter (q), kHarmonyUnitId);
 	}
 
@@ -248,9 +237,7 @@ tresult PLUGIN_API Controller::setComponentState (IBStream* state)
 	setParamNormalized (kMixId, mix);
 	setParamNormalized (kBypassId, bypass != 0 ? 1.0 : 0.0);
 
-	const int steps = kGrainCountMax - kGrainCountMin;
-	float grainCountN =
-	    static_cast<float> (kGrainCountDefault - kGrainCountMin) / static_cast<float> (steps);
+	float grainCountN = static_cast<float> (grainCountToNorm (kGrainCountDefault));
 	float grainSizeN =
 	    static_cast<float> (normFromPlain (kGrainSizeDefaultMs, kGrainSizeMinMs, kGrainSizeMaxMs));
 	float densityN =
@@ -297,15 +284,10 @@ tresult PLUGIN_API Controller::setComponentState (IBStream* state)
 	setParamNormalized (kF0LowId, f0LowN);
 	setParamNormalized (kF0HighId, f0HighN);
 
-	const int voiceSteps = kHarmonyVoicesMax - kHarmonyVoicesMin;
-	float voicesN = static_cast<float> (kHarmonyVoicesDefault - kHarmonyVoicesMin)
-	                / static_cast<float> (voiceSteps);
-	float speedN = static_cast<float> (
-	    std::log (kChordChangeDefaultSec / kChordChangeMinSec)
-	    / std::log (kChordChangeMaxSec / kChordChangeMinSec));
-	float quantN = static_cast<float> (kQuantizeModeDefault)
-	               / static_cast<float> (kQuantizeModeCount - 1);
-	float waveN = 0.f;
+	float voicesN = static_cast<float> (voicesToNorm (kHarmonyVoicesDefault));
+	float speedN = static_cast<float> (changeSpeedNormFromSec (kChordChangeDefaultSec));
+	float quantN = static_cast<float> (listIndexToNorm (kQuantizeModeDefault, kQuantizeModeCount));
+	float waveN = static_cast<float> (listIndexToNorm (kWaveformModeDefault, kWaveformModeCount));
 	int32 chordMask = kDefaultChordMask;
 	float harmonyMix = static_cast<float> (kHarmonyMixDefault);
 	float outMinN = static_cast<float> (
@@ -314,9 +296,7 @@ tresult PLUGIN_API Controller::setComponentState (IBStream* state)
 	    normFromPlain (kOutMaxDefaultHz, kOutMaxMinHz, kOutMaxMaxHz));
 	float f0SmoothN = static_cast<float> (
 	    normFromPlain (kF0SmoothDefaultMs, kF0SmoothMinMs, kF0SmoothMaxMs));
-	float lfoN = static_cast<float> (
-	    std::log (kFollowPatternLfoDefaultSec / kFollowPatternLfoMinSec)
-	    / std::log (kFollowPatternLfoMaxSec / kFollowPatternLfoMinSec));
+	float lfoN = static_cast<float> (followPatternLfoNormFromSec (kFollowPatternLfoDefaultSec));
 	int32 freezeHarm = 0;
 	if (streamer.readFloat (voicesN))
 	{
@@ -335,15 +315,9 @@ tresult PLUGIN_API Controller::setComponentState (IBStream* state)
 	setParamNormalized (kChordChangeSpeedId, speedN);
 	setParamNormalized (kQuantizeModeId, quantN);
 	setParamNormalized (kWaveformModeId, waveN);
-	setParamNormalized (kChordSus4Id, (chordMask & (1 << 0)) ? 1.0 : 0.0);
-	setParamNormalized (kChordAdd9Id, (chordMask & (1 << 1)) ? 1.0 : 0.0);
-	setParamNormalized (kChordAdd2Id, (chordMask & (1 << 2)) ? 1.0 : 0.0);
-	setParamNormalized (kChord11Id, (chordMask & (1 << 3)) ? 1.0 : 0.0);
-	setParamNormalized (kChordDimId, (chordMask & (1 << 4)) ? 1.0 : 0.0);
-	setParamNormalized (kChordMajId, (chordMask & (1 << 5)) ? 1.0 : 0.0);
-	setParamNormalized (kChordMinId, (chordMask & (1 << 6)) ? 1.0 : 0.0);
-	setParamNormalized (kChordSus7Id, (chordMask & (1 << 7)) ? 1.0 : 0.0);
-	setParamNormalized (kChordAugId, (chordMask & (1 << 8)) ? 1.0 : 0.0);
+	for (int i = 0; i < kNumChordPatterns; ++i)
+		setParamNormalized (static_cast<Vst::ParamID> (kChordParamIds[i]),
+		                    (chordMask & (1 << i)) ? 1.0 : 0.0);
 	setParamNormalized (kHarmonyMixId, harmonyMix);
 	setParamNormalized (kOutMinId, outMinN);
 	setParamNormalized (kOutMaxId, outMaxN);
