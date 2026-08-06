@@ -6,7 +6,7 @@ Ambient granular / harmonic bed for lecture and podcast editing, nature recordin
 and anything else that wants a ducked understory rather than a lead. Built for Ardour
 (and other VST3 hosts).
 
-Milestone 5: Follow↔Pattern LFO morph, Hold harmony, SATB-ish voices.
+Milestone 6: persistent N-voice parts, nearest-tone leading, bass ≥ P5.
 
 ## Requirements (macOS)
 

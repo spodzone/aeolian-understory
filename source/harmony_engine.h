@@ -43,8 +43,9 @@ enum ChordPattern : int
 };
 
 //------------------------------------------------------------------------
-// SATB-ish oscillator harmony: one octave per voice, f0 present in chord,
-// bass–tenor ≥ P5, clamped to OutMin–OutMax (default E2–E6).
+// Persistent N-voice oscillator harmony: chord pitch-classes fitted into
+// OutMin–OutMax, nearest-tone voice-leading with limited leaps, voices kept
+// sorted, bass–tenor ≥ P5 (wider spacing at the low end).
 //------------------------------------------------------------------------
 class HarmonyEngine
 {
@@ -53,6 +54,10 @@ public:
 	static constexpr double kPi = 3.14159265358979323846;
 	static constexpr double kTwoPi = 2.0 * kPi;
 	static constexpr float kFifthRatio = 1.5f;
+	/** Prefer target leaps within this many semitones (discrete retarget, no glide). */
+	static constexpr float kMaxPreferredLeapSemis = 7.f;
+	/** Soft “colour” floor above the bass register (~200 Hz). */
+	static constexpr float kLowRegisterHz = 200.f;
 
 	void prepare (double sampleRate)
 	{
@@ -159,7 +164,7 @@ public:
 			std::fill (outR, outR + numSamples, 0.f);
 
 		const double invSr = 1.0 / mSampleRate;
-		// Amplitude fade only — pitches snap on chord change (no glissandi).
+		// Amplitude fade only — pitches hard-step to chord tones (no glissandi).
 		const float ampGlide = static_cast<float> (1.0 - std::exp (-1.0 / (0.05 * mSampleRate)));
 		const int n = mVoiceCount;
 		const float voiceGain = 0.13f;
@@ -175,7 +180,7 @@ public:
 				const float t = static_cast<float> (mLfoPhase);
 				mFollowPatternBlend = (t < 0.5f) ? (t * 2.f) : (2.f - t * 2.f);
 
-				// Restep voicing as blend moves (discrete steps — no glissandi)
+				// Restep voicing as blend moves (discrete chord-tone retarget)
 				const float blendStep = std::round (mFollowPatternBlend * 5.f) / 5.f;
 				if (std::fabs (blendStep - mLastBlendStep) > 0.01f)
 				{
@@ -201,7 +206,7 @@ public:
 			for (int v = 0; v < kMaxVoices; ++v)
 			{
 				auto& voice = mVoices[v];
-				voice.freqHz = voice.targetHz; // hard step to chord tones
+				voice.freqHz = voice.targetHz; // hard step — never glide pitch
 				voice.amp += (voice.targetAmp - voice.amp) * ampGlide;
 
 				if (v >= n || voice.amp < 1.0e-4f)
@@ -312,12 +317,6 @@ private:
 			default:
 				push (0); push (7); break;
 		}
-	}
-
-	static float pcRatio (int semis)
-	{
-		const int pc = ((semis % 12) + 12) % 12;
-		return std::pow (2.f, static_cast<float> (pc) / 12.f);
 	}
 
 	float quantizeHz (float hz, float rootHz) const
@@ -484,12 +483,10 @@ private:
 			const float cand = f0 / std::pow (2.f, static_cast<float> (semis[i]) / 12.f);
 			if (cand < 20.f)
 				continue;
-			// Prefer near previous root (progression continuity)
 			float cont = std::fabs (std::log2 (cand / std::max (20.f, mRootHz)));
 			cont = std::fmod (cont, 1.f);
 			cont = std::min (cont, 1.f - cont);
 			float score = cont * 8.f;
-			// Mild preference for non-root chord degrees (pattern leads, not f0-as-root)
 			if (semis[i] == 0)
 				score += 0.35f;
 			float bassGuess = cand;
@@ -508,153 +505,186 @@ private:
 		return bestRoot;
 	}
 
-	/** Legacy helper kept for nearestChordToneInBand path. */
-	void chooseRootFromF0 (const int* semis, int nInt)
+	/** Unique pitch-classes (0–11) implied by the chord pattern. */
+	void chordPitchClasses (const int* semis, int nInt, int* pcs, int& nPc) const
 	{
-		mRootHz = choosePatternRoot (semis, nInt);
-	}
-
-	float foldIntoOctave (float hz, float lo, float hi) const
-	{
-		if (hi <= lo * 1.01f)
-			return std::clamp (hz, mOutMinHz, mOutMaxHz);
-		while (hz < lo)
-			hz *= 2.f;
-		while (hz >= hi)
-			hz *= 0.5f;
-		return hz;
-	}
-
-	float nearestChordToneInBand (float lo, float hi, float preferAbove) const
-	{
-		int semis[8] {};
-		int nInt = 0;
-		chordIntervals (mCurrentChord, semis, nInt);
-		float best = -1.f;
-		float bestErr = 1.e9f;
+		nPc = 0;
+		bool seen[12] {};
 		for (int i = 0; i < nInt; ++i)
 		{
-			float hz = mRootHz * pcRatio (semis[i]);
-			hz = foldIntoOctave (hz, lo, hi);
-			if (hz < preferAbove - 1.f)
-			{
-				float bumped = hz;
-				while (bumped < preferAbove && bumped * 2.f < hi * 1.01f)
-					bumped *= 2.f;
-				if (bumped >= preferAbove && bumped < hi)
-					hz = bumped;
-			}
-			if (hz < lo || hz >= hi)
+			const int pc = ((semis[i] % 12) + 12) % 12;
+			if (seen[pc])
 				continue;
-			const float err = std::fabs (std::log2 (hz / std::max (preferAbove, lo)));
-			if (err < bestErr)
-			{
-				bestErr = err;
-				best = hz;
-			}
+			seen[pc] = true;
+			pcs[nPc++] = pc;
 		}
-		if (best < 0.f)
-		{
-			best = std::max (preferAbove, lo * 1.01f);
-			best = std::min (best, hi * 0.99f);
-		}
-		return best;
 	}
 
-	void buildVoicing (float rootHz, float* targets, int n, bool forceF0InChord) const
+	/** All chord-tone frequencies in OutMin–OutMax (sorted ascending). */
+	void collectChordTonesInRange (float rootHz, const int* semis, int nInt,
+	                               float* tones, int& nTones) const
 	{
-		int semis[8] {};
-		int nInt = 0;
-		chordIntervals (mCurrentChord, semis, nInt);
-		if (nInt <= 0 || n <= 0)
+		nTones = 0;
+		int pcs[8] {};
+		int nPc = 0;
+		chordPitchClasses (semis, nInt, pcs, nPc);
+		if (nPc <= 0)
 			return;
 
-		const float outMin = mOutMinHz;
-		const float outMax = mOutMaxHz;
+		bool pcMask[12] {};
+		for (int i = 0; i < nPc; ++i)
+			pcMask[pcs[i]] = true;
 
-		float bass = rootHz * pcRatio (0);
-		while (bass >= outMin * 2.f)
-			bass *= 0.5f;
-		while (bass < outMin)
-			bass *= 2.f;
-		while (bass * 8.f > outMax && bass > outMin)
-			bass *= 0.5f;
-		bass = std::clamp (bass, outMin, outMax);
+		const double midiLo = 69.0 + 12.0 * std::log2 (static_cast<double> (mOutMinHz) / 440.0);
+		const double midiHi = 69.0 + 12.0 * std::log2 (static_cast<double> (mOutMaxHz) / 440.0);
+		const int m0 = static_cast<int> (std::floor (midiLo));
+		const int m1 = static_cast<int> (std::ceil (midiHi));
 
-		targets[0] = quantizeHz (bass, rootHz);
-		targets[0] = std::clamp (targets[0], outMin, outMax);
+		for (int m = m0; m <= m1; ++m)
+		{
+			const int pc = ((m % 12) + 12) % 12;
+			if (!pcMask[pc])
+				continue;
+			float hz = static_cast<float> (440.0 * std::pow (2.0, (m - 69.0) / 12.0));
+			hz = quantizeHz (hz, rootHz);
+			if (hz < mOutMinHz - 0.5f || hz > mOutMaxHz + 0.5f)
+				continue;
+			hz = std::clamp (hz, mOutMinHz, mOutMaxHz);
+			if (nTones > 0 && std::fabs (std::log2 (hz / tones[nTones - 1])) < 0.02f)
+				continue;
+			if (nTones < 64)
+				tones[nTones++] = hz;
+		}
+	}
 
-		const float shareLo = std::max (targets[0] * 2.f, outMin);
-		const float shareHi = std::min (targets[0] * 8.f, outMax);
-		const float upperBandLo = std::min (shareLo, shareHi * 0.5f);
-		const float upperBandHi = std::max (shareHi, upperBandLo * 1.5f);
+	float minGapAbove (float belowHz, int voiceIndex) const
+	{
+		// Bottom interval always ≥ P5; stay wide through the low register.
+		if (voiceIndex == 1)
+			return kFifthRatio;
+		if (belowHz < kLowRegisterHz)
+			return kFifthRatio;
+		// Tighter colour above ~200 Hz (minor third).
+		return std::pow (2.f, 3.f / 12.f);
+	}
 
+	/**
+	 * Persistent parts: assign n sorted chord tones from the pool, preferring
+	 * nearest previous pitch with limited vertical leaps. Bass spacing ≥ P5.
+	 */
+	void assignPersistentVoices (float rootHz, const float* pool, int nPool, int n,
+	                             const float* prev, float* out) const
+	{
+		if (n <= 0)
+			return;
+
+		auto snapToPool = [&] (float hz, float minHz) -> float {
+			if (nPool <= 0)
+				return std::clamp (hz, mOutMinHz, mOutMaxHz);
+			float best = pool[0];
+			float bestErr = 1.e9f;
+			for (int i = 0; i < nPool; ++i)
+			{
+				if (pool[i] + 0.5f < minHz)
+					continue;
+				const float err = std::fabs (std::log2 (pool[i] / std::max (20.f, hz)));
+				if (err < bestErr)
+				{
+					bestErr = err;
+					best = pool[i];
+				}
+			}
+			if (best + 0.5f < minHz)
+				best = quantizeHz (minHz, rootHz);
+			return std::clamp (best, mOutMinHz, mOutMaxHz);
+		};
+
+		if (nPool <= 0)
+		{
+			out[0] = std::clamp (prev[0] > 20.f ? prev[0] : mOutMinHz, mOutMinHz, mOutMaxHz);
+			for (int v = 1; v < n; ++v)
+			{
+				const float minHz = out[v - 1] * minGapAbove (out[v - 1], v);
+				const float guess = prev[v] > 20.f ? prev[v] : minHz;
+				out[v] = std::clamp (std::max (guess, minHz), mOutMinHz, mOutMaxHz);
+			}
+			return;
+		}
+
+		float seed[kMaxVoices] {};
+		for (int v = 0; v < n; ++v)
+		{
+			if (prev[v] > 20.f)
+				seed[v] = prev[v];
+			else
+			{
+				const float t = n <= 1 ? 0.f : static_cast<float> (v) / static_cast<float> (n - 1);
+				const int idx = std::clamp (static_cast<int> (std::lround (t * (nPool - 1))), 0,
+				                            nPool - 1);
+				seed[v] = pool[idx];
+			}
+		}
+
+		int used = 0;
+		for (int v = 0; v < n; ++v)
+		{
+			const int needAbove = n - v - 1;
+			const float minHz = (v == 0) ? mOutMinHz : out[v - 1] * minGapAbove (out[v - 1], v);
+			float bestCost = 1.e9f;
+			int bestIdx = -1;
+
+			for (int i = used; i < nPool; ++i)
+			{
+				if (nPool - i - 1 < needAbove)
+					break;
+				if (pool[i] + 0.5f < minHz)
+					continue;
+
+				const float semis = 12.f * std::fabs (std::log2 (pool[i] / std::max (20.f, seed[v])));
+				float cost = semis;
+				if (semis > kMaxPreferredLeapSemis)
+					cost += (semis - kMaxPreferredLeapSemis) * 1.5f;
+				if (semis > 12.f)
+					cost += (semis - 12.f) * 3.f;
+				if (v == n - 1 && n > 1)
+					cost *= 1.4f;
+				if (v == 0)
+					cost += 0.12f * 12.f * std::fabs (std::log2 (pool[i] / mOutMinHz));
+
+				if (cost < bestCost)
+				{
+					bestCost = cost;
+					bestIdx = i;
+				}
+			}
+
+			if (bestIdx >= 0)
+			{
+				out[v] = pool[bestIdx];
+				used = bestIdx + 1;
+			}
+			else
+			{
+				out[v] = snapToPool (std::max (seed[v], minHz), minHz);
+				while (used < nPool && pool[used] <= out[v] * 1.001f)
+					++used;
+			}
+		}
+
+		std::sort (out, out + n);
 		for (int v = 1; v < n; ++v)
 		{
-			const int deg = semis[v % nInt];
-			float hz = rootHz * pcRatio (deg);
-			hz = foldIntoOctave (hz, upperBandLo, upperBandHi);
-			if (v == 1 && hz < targets[0] * kFifthRatio)
-			{
-				// Use temporary root for band search
-				hz = rootHz * pcRatio (semis[1 % nInt]);
-				hz = foldIntoOctave (hz, upperBandLo, upperBandHi);
-				if (hz < targets[0] * kFifthRatio)
-					hz = std::max (targets[0] * kFifthRatio, upperBandLo);
-			}
-			targets[v] = quantizeHz (hz, rootHz);
-			targets[v] = std::clamp (targets[v], outMin, outMax);
+			const float minHz = out[v - 1] * minGapAbove (out[v - 1], v);
+			if (out[v] < minHz)
+				out[v] = snapToPool (minHz, minHz);
 		}
-
-		if (n > 2)
+		std::sort (out, out + n);
+		for (int v = 1; v < n; ++v)
 		{
-			std::sort (targets + 1, targets + n);
-			const float minGap = std::pow (2.f, 2.f / 12.f);
-			for (int v = 2; v < n; ++v)
-			{
-				if (targets[v] < targets[v - 1] * minGap)
-					targets[v] = std::min (outMax, targets[v - 1] * minGap);
-			}
+			const float minHz = out[v - 1] * minGapAbove (out[v - 1], v);
+			if (out[v] < minHz)
+				out[v] = std::min (mOutMaxHz, minHz);
 		}
-
-		if (n >= 2 && targets[1] < targets[0] * kFifthRatio)
-			targets[1] = std::clamp (std::max (targets[1], targets[0] * kFifthRatio), outMin, outMax);
-
-		if (forceF0InChord)
-		{
-			const float f0q = quantizeHz (mDetectedF0 > 20.f ? mDetectedF0 : targets[0], rootHz);
-			const float f0c = std::clamp (f0q, outMin, outMax);
-			bool hasF0 = false;
-			for (int v = 0; v < n; ++v)
-			{
-				if (std::fabs (std::log2 (targets[v] / f0c)) < 0.03f)
-				{
-					hasF0 = true;
-					break;
-				}
-			}
-			if (!hasF0)
-			{
-				int bestV = 0;
-				float bestErr = 1.e9f;
-				for (int v = 0; v < n; ++v)
-				{
-					const float err = std::fabs (std::log2 (targets[v] / f0c));
-					if (err < bestErr)
-					{
-						bestErr = err;
-						bestV = v;
-					}
-				}
-				if (f0c >= upperBandLo && f0c < upperBandHi && n > 1)
-					bestV = std::clamp (bestV, 1, n - 1);
-				targets[bestV] = f0c;
-			}
-		}
-
-		std::sort (targets, targets + n);
-		if (n >= 2 && targets[1] < targets[0] * kFifthRatio)
-			targets[1] = std::min (outMax, targets[0] * kFifthRatio);
 	}
 
 	void rebuildTargets ()
@@ -675,33 +705,62 @@ private:
 
 		const float followRoot = chooseFollowRoot ();
 		const float patternRoot = choosePatternRoot (semis, nInt);
+		const float rootHz = std::pow (
+		    2.f, (1.f - w) * std::log2 (std::max (20.f, followRoot))
+		             + w * std::log2 (std::max (20.f, patternRoot)));
+		mRootHz = rootHz;
 
-		float followTargets[kMaxVoices] {};
-		float patternTargets[kMaxVoices] {};
-		buildVoicing (followRoot, followTargets, n, true);
-		buildVoicing (patternRoot, patternTargets, n, true);
+		float pool[64] {};
+		int nPool = 0;
+		collectChordTonesInRange (rootHz, semis, nInt, pool, nPool);
 
-		// Geometric blend of Follow (A) and Pattern (B) voice pitches
-		float targets[kMaxVoices] {};
+		float prev[kMaxVoices] {};
 		for (int v = 0; v < n; ++v)
-		{
-			const float a = std::max (20.f, followTargets[v]);
-			const float b = std::max (20.f, patternTargets[v]);
-			targets[v] = std::pow (2.f, (1.f - w) * std::log2 (a) + w * std::log2 (b));
-			targets[v] = quantizeHz (targets[v], (1.f - w) * followRoot + w * patternRoot);
-			targets[v] = std::clamp (targets[v], mOutMinHz, mOutMaxHz);
-		}
-		std::sort (targets, targets + n);
-		if (n >= 2 && targets[1] < targets[0] * kFifthRatio)
-			targets[1] = std::min (mOutMaxHz, targets[0] * kFifthRatio);
+			prev[v] = mVoices[v].targetHz > 20.f ? mVoices[v].targetHz : mVoices[v].freqHz;
 
-		mRootHz = std::pow (2.f, (1.f - w) * std::log2 (std::max (20.f, followRoot))
-		                         + w * std::log2 (std::max (20.f, patternRoot)));
+		float targets[kMaxVoices] {};
+		assignPersistentVoices (rootHz, pool, nPool, n, prev, targets);
+
+		// Ensure f0 pitch-class is represented when possible (Follow bias).
+		if (mDetectedF0 > 20.f && nPool > 0 && w < 0.85f)
+		{
+			const float f0cl = std::clamp (quantizeHz (mDetectedF0, rootHz), mOutMinHz, mOutMaxHz);
+			bool has = false;
+			for (int v = 0; v < n; ++v)
+			{
+				if (std::fabs (std::log2 (targets[v] / f0cl)) < 0.04f)
+				{
+					has = true;
+					break;
+				}
+			}
+			if (!has)
+			{
+				int bestV = (n > 1) ? 1 : 0;
+				float bestErr = 1.e9f;
+				for (int v = (n > 1 ? 1 : 0); v < n; ++v)
+				{
+					const float err = std::fabs (std::log2 (targets[v] / f0cl));
+					if (err < bestErr)
+					{
+						bestErr = err;
+						bestV = v;
+					}
+				}
+				targets[bestV] = f0cl;
+				std::sort (targets, targets + n);
+				for (int v = 1; v < n; ++v)
+				{
+					const float minHz = targets[v - 1] * minGapAbove (targets[v - 1], v);
+					if (targets[v] < minHz)
+						targets[v] = std::min (mOutMaxHz, minHz);
+				}
+			}
+		}
 
 		for (int v = 0; v < n; ++v)
 		{
 			mVoices[v].targetHz = targets[v];
-			mVoices[v].freqHz = targets[v];
 			mVoices[v].targetAmp = ampTarget;
 		}
 		for (int v = n; v < kMaxVoices; ++v)
