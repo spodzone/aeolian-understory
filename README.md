@@ -1,10 +1,13 @@
 # Aeolian Understory
 
-100% vibe-coded; if you're chill with that, welcome aboard.
+![Aeolian Understory plugin UI](screenshots/screenshot-aeolian-understory-plugin.png)
+
 
 Automated ambient sound design for podcasts, nature recordings and anything else needing background accompaniment.
 
 A VST3 plugin built for Ardour 8 on macOS; may work in other DAWs on other OSs with any luck.
+
+100% vibe-coded; if you're chill with that, welcome aboard.
 
 Copyright **xylophilist** · xylophilist@sty.nu · https://sty.nu/ · 2026-
 The MIT License applies.
