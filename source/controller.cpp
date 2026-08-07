@@ -216,6 +216,14 @@ tresult PLUGIN_API Controller::initialize (FUnknown* context)
 	addChord (STR16 ("min"), kChordMinId, (kDefaultChordMask & (1 << 6)) != 0);
 	addChord (STR16 ("sus7"), kChordSus7Id, (kDefaultChordMask & (1 << 7)) != 0);
 	addChord (STR16 ("aug"), kChordAugId, (kDefaultChordMask & (1 << 8)) != 0);
+	addChord (STR16 ("sus2"), kChordSus2Id, (kDefaultChordMask & (1 << 9)) != 0);
+	addChord (STR16 ("maj7"), kChordMaj7Id, (kDefaultChordMask & (1 << 10)) != 0);
+	addChord (STR16 ("6"), kChord6Id, (kDefaultChordMask & (1 << 11)) != 0);
+	addChord (STR16 ("min6"), kChordMin6Id, (kDefaultChordMask & (1 << 12)) != 0);
+	addChord (STR16 ("hdim"), kChordHalfDimId, (kDefaultChordMask & (1 << 13)) != 0);
+	addChord (STR16 ("5"), kChordPowerId, (kDefaultChordMask & (1 << 14)) != 0);
+	addChord (STR16 ("circ4"), kChordCirc4Id, (kDefaultChordMask & (1 << 15)) != 0);
+	addChord (STR16 ("circ5"), kChordCirc5Id, (kDefaultChordMask & (1 << 16)) != 0);
 
 	return result;
 }

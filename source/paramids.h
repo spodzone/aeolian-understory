@@ -49,6 +49,16 @@ enum
 	kFollowPatternLfoId,
 	kFreezeHarmonyId,
 
+	// Extra ambient patterns (appended — do not reorder earlier IDs)
+	kChordSus2Id,
+	kChordMaj7Id,
+	kChord6Id,
+	kChordMin6Id,
+	kChordHalfDimId,
+	kChordPowerId,
+	kChordCirc4Id,
+	kChordCirc5Id,
+
 	kNumParameters
 };
 
@@ -112,7 +122,7 @@ static constexpr int kWaveformModeCount = 4;
 static constexpr int kWaveformModeDefault = 0; // sine
 
 // Must match ChordPattern enum length in harmony_engine.h
-static constexpr int kNumChordPatterns = 9;
+static constexpr int kNumChordPatterns = 17;
 
 // GM melodic programs (0-based) for MIDI out string ensemble defaults
 static constexpr int kGmViolin = 40;

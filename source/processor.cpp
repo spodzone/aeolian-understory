@@ -269,24 +269,33 @@ tresult PLUGIN_API Processor::process (Vst::ProcessData& data)
 	mEngine.setWetScale (1.f); // texture level handled by Texture Mix below
 	mEngine.process (inL, inR, mWetL.data (), mWetR.data (), n);
 
+	// Mute harmony when the host transport is stopped (Ardour keeps calling
+	// process for monitoring; oscillators / MIDI must not keep singing).
+	bool transportPlaying = true;
+	if (data.processContext)
+		transportPlaying =
+		    (data.processContext->state & Vst::ProcessContext::kPlaying) != 0;
+
 	// Gate ducks audio bed. MIDI mode keeps voicing alive unless applause is hard-on
 	// (so a silent MIDI path is almost certainly an Ardour routing problem).
 	const bool gated = mAnalysis.gate () > 0.3f;
 	const bool allowHarmony =
-	    mHarmony.midiMode ()
-	        ? (mAnalysis.gate () < 0.85f)
-	        : (!gated && mAnalysis.tonality () > mAnalysis.tonalityThresh () * 0.35f);
-	mHarmony.setAnalysis (mAnalysis.f0Hz (), mAnalysis.peakHz (), mAnalysis.peakCount (),
-	                      allowHarmony);
+	    transportPlaying
+	    && (mHarmony.midiMode ()
+	            ? (mAnalysis.gate () < 0.85f)
+	            : (!gated && mAnalysis.tonality () > mAnalysis.tonalityThresh () * 0.35f));
+	mHarmony.setAnalysis (mAnalysis.f0Hz (), mAnalysis.f1Hz (), mAnalysis.peakHz (),
+	                      mAnalysis.peakCount (), allowHarmony);
 	mHarmony.process (mHarmL.data (), mHarmR.data (), n);
 
 	// MIDI out when Wave = midi (internal oscillators already silent).
-	mMidiOut.process (data.outputEvents, mHarmony, mBypass);
+	mMidiOut.process (data.outputEvents, mHarmony, mBypass || !transportPlaying);
 
 	const float gateScale = mAnalysis.wetScale ();
 	const float texMix = mBypass ? 0.f : static_cast<float> (mMix);
-	const float harmMix =
-	    (mBypass || mHarmony.midiMode ()) ? 0.f : static_cast<float> (mHarmonyMix);
+	const float harmMix = (mBypass || !transportPlaying || mHarmony.midiMode ())
+	                          ? 0.f
+	                          : static_cast<float> (mHarmonyMix);
 
 	if (++mDisplayPublishCounter >= 2)
 	{
@@ -460,6 +469,7 @@ void Processor::publishDisplaySnapshot ()
 	work.tonality = mAnalysis.tonality ();
 	work.gate = mAnalysis.gate ();
 	work.f0Hz = mAnalysis.f0Hz ();
+	work.f1Hz = mAnalysis.f1Hz ();
 	work.flatness = mAnalysis.flatness ();
 	work.outMinHz = mHarmony.outMinHz ();
 	work.outMaxHz = mHarmony.outMaxHz ();

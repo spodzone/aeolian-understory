@@ -11,7 +11,7 @@
 namespace AeolianUnderstory {
 
 //------------------------------------------------------------------------
-// Hopped FFT analysis: tonality, f0 in-band peaks, applause/noise gate.
+// Hopped FFT analysis: tonality, f0/f1 in-band peaks, applause/noise gate.
 //------------------------------------------------------------------------
 class SpectralAnalyzer
 {
@@ -39,6 +39,8 @@ public:
 		mGate = 0.f;
 		mF0Hz = 0.f;
 		mF0Log = 0.f;
+		mF1Hz = 0.f;
+		mF1Log = 0.f;
 		mLoudness = 0.f;
 		mFlatness = 1.f;
 		mPeakCount = 0;
@@ -53,6 +55,8 @@ public:
 		mGate = 0.f;
 		mF0Hz = 0.f;
 		mF0Log = 0.f;
+		mF1Hz = 0.f;
+		mF1Log = 0.f;
 		mPeakCount = 0;
 	}
 
@@ -88,6 +92,8 @@ public:
 	float tonality () const { return mTonality; }
 	float gate () const { return mGate; }
 	float f0Hz () const { return mF0Hz; }
+	/** Second most prominent in-band peak (0 if none). */
+	float f1Hz () const { return mF1Hz; }
 	float loudness () const { return mLoudness; }
 	float flatness () const { return mFlatness; }
 	bool freezeOnGate () const { return mFreezeOnGate; }
@@ -183,7 +189,7 @@ private:
 		const float peakiness = 1.f - mFlatness;
 		mTonality += 0.15f * (peakiness - mTonality);
 
-		// Band-limited peak search for f0
+		// Band-limited peak search for f0 (strongest) and f1 (second)
 		const int binLow =
 		    std::max (1, static_cast<int> (mF0LowHz * kFftSize / mSampleRate));
 		const int binHigh =
@@ -198,12 +204,32 @@ private:
 				bestBin = k;
 			}
 		}
+
+		// Second peak: local max, away from f0 (~1 semitone+), next-loudest
+		constexpr int kMinBinGap = 4;
+		float secondMag = 0.f;
+		int secondBin = 0;
+		for (int k = binLow + 1; k < binHigh; ++k)
+		{
+			const float m = mMag[static_cast<size_t> (k)];
+			if (m < mean * 1.8f || m <= secondMag)
+				continue;
+			if (m < mMag[static_cast<size_t> (k - 1)] || m <= mMag[static_cast<size_t> (k + 1)])
+				continue;
+			if (bestBin > 0 && std::abs (k - bestBin) < kMinBinGap)
+				continue;
+			secondMag = m;
+			secondBin = k;
+		}
+
+		const float hopSec = static_cast<float> (kHopSize / mSampleRate);
+		const float tau = std::max (0.001f, mF0SmoothMs * 0.001f);
+		const float a = 1.f - std::exp (-hopSec / tau);
+		const float aHold = 1.f - std::exp (-hopSec / (tau * 4.f));
+
 		if (bestBin > 0 && bestMag > mean * 2.5f && mTonality > mTonalityThresh * 0.5f)
 		{
 			const float instant = static_cast<float> (bestBin * mSampleRate / kFftSize);
-			const float hopSec = static_cast<float> (kHopSize / mSampleRate);
-			const float tau = std::max (0.001f, mF0SmoothMs * 0.001f);
-			const float a = 1.f - std::exp (-hopSec / tau);
 			if (mF0Hz < 20.f)
 			{
 				mF0Hz = instant;
@@ -218,11 +244,7 @@ private:
 		}
 		else if (mF0Hz > 20.f)
 		{
-			// Hold last estimate; very slow fade if detection stays weak
-			const float hopSec = static_cast<float> (kHopSize / mSampleRate);
-			const float tau = std::max (0.001f, mF0SmoothMs * 0.001f);
-			const float a = 1.f - std::exp (-hopSec / (tau * 4.f));
-			mF0Hz *= (1.f - 0.15f * a);
+			mF0Hz *= (1.f - 0.15f * aHold);
 			if (mF0Hz > 20.f)
 				mF0Log = std::log2 (mF0Hz);
 			else
@@ -230,6 +252,40 @@ private:
 				mF0Hz = 0.f;
 				mF0Log = 0.f;
 			}
+		}
+
+		// f1: require a real second peak and a locked f0
+		if (secondBin > 0 && secondMag > mean * 2.0f && mF0Hz > 20.f
+		    && mTonality > mTonalityThresh * 0.5f)
+		{
+			const float instant = static_cast<float> (secondBin * mSampleRate / kFftSize);
+			if (mF1Hz < 20.f)
+			{
+				mF1Hz = instant;
+				mF1Log = std::log2 (instant);
+			}
+			else
+			{
+				const float targetLog = std::log2 (instant);
+				mF1Log += a * (targetLog - mF1Log);
+				mF1Hz = std::pow (2.f, mF1Log);
+			}
+		}
+		else if (mF1Hz > 20.f)
+		{
+			mF1Hz *= (1.f - 0.2f * aHold);
+			if (mF1Hz > 20.f)
+				mF1Log = std::log2 (mF1Hz);
+			else
+			{
+				mF1Hz = 0.f;
+				mF1Log = 0.f;
+			}
+		}
+		if (mF0Hz < 20.f)
+		{
+			mF1Hz = 0.f;
+			mF1Log = 0.f;
 		}
 
 		extractTopPeaks (binLow, binHigh, mean);
@@ -329,6 +385,7 @@ private:
 		snap.tonality = mTonality;
 		snap.gate = mGate;
 		snap.f0Hz = mF0Hz;
+		snap.f1Hz = mF1Hz;
 		snap.flatness = mFlatness;
 		snap.specMinHz = mSpecMinHz;
 		snap.specMaxHz = mSpecMaxHz;
@@ -389,6 +446,8 @@ private:
 	float mGate = 0.f;
 	float mF0Hz = 0.f;
 	float mF0Log = 0.f;
+	float mF1Hz = 0.f;
+	float mF1Log = 0.f;
 	float mLoudness = 0.f;
 	float mFlatness = 1.f;
 	float mRms = 0.f;

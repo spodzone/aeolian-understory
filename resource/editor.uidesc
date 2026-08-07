@@ -113,24 +113,33 @@
 			<view circle-drawing="false" class="CKnob" control-tag="OutMax" corona-color="accent" corona-drawing="true" corona-inset="5" corona-outline="true" handle-color="text" handle-line-width="2" handle-shadow-color="bg" origin="396, 134" size="36, 36" skip-handle-drawing="false"/>
 
 			<!-- Chord pattern table -->
-			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="12, 154" size="200, 12" style-no-frame="true" text-alignment="left" title="Chord patterns" transparent="true"/>
+			<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="12, 152" size="200, 12" style-no-frame="true" text-alignment="left" title="Chord patterns" transparent="true"/>
 
-			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordSus4" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="12, 172" round-rect-radius="2" size="70, 16" title="sus4" transparent="false"/>
-			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordAdd9" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="90, 172" round-rect-radius="2" size="70, 16" title="add9" transparent="false"/>
-			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordAdd2" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="168, 172" round-rect-radius="2" size="70, 16" title="add2" transparent="false"/>
-			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="Chord11" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="246, 172" round-rect-radius="2" size="56, 16" title="11" transparent="false"/>
-			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordDim" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="310, 172" round-rect-radius="2" size="60, 16" title="dim" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordSus4" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="12, 166" round-rect-radius="2" size="64, 14" title="sus4" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordAdd9" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="80, 166" round-rect-radius="2" size="64, 14" title="add9" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordAdd2" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="148, 166" round-rect-radius="2" size="64, 14" title="add2" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="Chord11" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="216, 166" round-rect-radius="2" size="48, 14" title="11" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordDim" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="268, 166" round-rect-radius="2" size="52, 14" title="dim" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordAug" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="324, 166" round-rect-radius="2" size="52, 14" title="aug" transparent="false"/>
 
-			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordMaj" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="12, 194" round-rect-radius="2" size="70, 16" title="maj" transparent="false"/>
-			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordMin" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="90, 194" round-rect-radius="2" size="70, 16" title="min" transparent="false"/>
-			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordSus7" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="168, 194" round-rect-radius="2" size="70, 16" title="sus7" transparent="false"/>
-			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordAug" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="246, 194" round-rect-radius="2" size="60, 16" title="aug" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordMaj" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="12, 184" round-rect-radius="2" size="64, 14" title="maj" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordMin" default-value="1" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="80, 184" round-rect-radius="2" size="64, 14" title="min" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordMaj7" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="148, 184" round-rect-radius="2" size="64, 14" title="maj7" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="Chord6" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="216, 184" round-rect-radius="2" size="48, 14" title="6" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordMin6" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="268, 184" round-rect-radius="2" size="56, 14" title="min6" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordSus7" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="328, 184" round-rect-radius="2" size="60, 14" title="sus7" transparent="false"/>
 
-			<view class="CView" custom-view-name="HarmonyStatusView" mouse-enabled="false" origin="12, 218" size="420, 16" transparent="true"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordSus2" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="12, 202" round-rect-radius="2" size="64, 14" title="sus2" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordHalfDim" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="80, 202" round-rect-radius="2" size="64, 14" title="hdim" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordPower" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="148, 202" round-rect-radius="2" size="48, 14" title="5" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordCirc4" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="200, 202" round-rect-radius="2" size="64, 14" title="circ4" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordCirc5" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="268, 202" round-rect-radius="2" size="64, 14" title="circ5" transparent="false"/>
+
+			<view class="CView" custom-view-name="HarmonyStatusView" mouse-enabled="false" origin="12, 222" size="420, 16" transparent="true"/>
 		</view>
 
 		<view class="CView" custom-view-name="SpectrogramView" mouse-enabled="false" origin="480, 322" size="448, 130" transparent="false"/>
-		<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="480, 456" size="448, 14" style-no-frame="true" text-alignment="left" title="oldest ← spectrogram → newest   ·   red dot = f0" transparent="true"/>
+		<view class="CTextLabel" font="~ NormalFontSmall" font-color="text.dim" mouse-enabled="false" origin="480, 456" size="448, 14" style-no-frame="true" text-alignment="left" title="oldest ← spectrogram → newest   ·   red = f0   amber = f1" transparent="true"/>
 	</template>
 	<control-tags>
 		<control-tag name="Mix" tag="0"/>
@@ -168,6 +177,14 @@
 		<control-tag name="F0Smooth" tag="32"/>
 		<control-tag name="FollowPatternLfo" tag="33"/>
 		<control-tag name="FreezeHarmony" tag="34"/>
+		<control-tag name="ChordSus2" tag="35"/>
+		<control-tag name="ChordMaj7" tag="36"/>
+		<control-tag name="Chord6" tag="37"/>
+		<control-tag name="ChordMin6" tag="38"/>
+		<control-tag name="ChordHalfDim" tag="39"/>
+		<control-tag name="ChordPower" tag="40"/>
+		<control-tag name="ChordCirc4" tag="41"/>
+		<control-tag name="ChordCirc5" tag="42"/>
 	</control-tags>
 	<bitmaps>
 		<bitmap name="bg.understory" path="bg_understory.jpg"/>

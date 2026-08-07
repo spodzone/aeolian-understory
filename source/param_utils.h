@@ -111,8 +111,10 @@ inline double followPatternLfoNormFromSec (double sec)
 //------------------------------------------------------------------------
 
 static constexpr int kChordParamIds[kNumChordPatterns] = {
-    kChordSus4Id, kChordAdd9Id, kChordAdd2Id, kChord11Id, kChordDimId,
-    kChordMajId,  kChordMinId,  kChordSus7Id, kChordAugId};
+    kChordSus4Id,    kChordAdd9Id, kChordAdd2Id, kChord11Id,     kChordDimId,
+    kChordMajId,     kChordMinId,  kChordSus7Id, kChordAugId,    kChordSus2Id,
+    kChordMaj7Id,    kChord6Id,    kChordMin6Id, kChordHalfDimId, kChordPowerId,
+    kChordCirc4Id,   kChordCirc5Id};
 
 inline uint32_t packChordMask (const bool* enabled, int count = kNumChordPatterns)
 {
@@ -133,10 +135,15 @@ inline void unpackChordMask (uint32_t mask, bool* enabled, int count = kNumChord
 
 inline bool chordParamIndex (int paramId, int& outIndex)
 {
-	if (paramId < kChordSus4Id || paramId > kChordAugId)
-		return false;
-	outIndex = paramId - kChordSus4Id;
-	return outIndex >= 0 && outIndex < kNumChordPatterns;
+	for (int i = 0; i < kNumChordPatterns; ++i)
+	{
+		if (kChordParamIds[i] == paramId)
+		{
+			outIndex = i;
+			return true;
+		}
+	}
+	return false;
 }
 
 } // namespace AeolianUnderstory

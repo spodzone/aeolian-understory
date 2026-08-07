@@ -54,6 +54,7 @@ public:
 		float outLo = 82.41f;
 		float outHi = 1318.51f;
 		float f0 = 0.f;
+		float f1 = 0.f;
 		int pattern = kChordMaj;
 		float blend = 0.f;
 		bool held = false;
@@ -64,6 +65,7 @@ public:
 			outLo = snap.outMinHz;
 			outHi = snap.outMaxHz;
 			f0 = snap.f0Hz;
+			f1 = snap.f1Hz;
 			pattern = snap.chordPattern;
 			blend = snap.followPatternBlend;
 			held = snap.freezeHarmony;
@@ -73,6 +75,13 @@ public:
 
 		char note[16];
 		hzToNoteName (f0, note, sizeof (note));
+		char note1[16];
+		hzToNoteName (f1, note1, sizeof (note1));
+		char dyad[40];
+		if (f1 > 20.f)
+			std::snprintf (dyad, sizeof (dyad), "%s+%s", note, note1);
+		else
+			std::snprintf (dyad, sizeof (dyad), "%s", note);
 		char loName[16];
 		char hiName[16];
 		hzToNoteName (outLo, loName, sizeof (loName));
@@ -82,14 +91,14 @@ public:
 		const char* mode = (blend < 0.33f) ? "Follow" : (blend > 0.66f) ? "Pattern" : "Blend";
 		if (held)
 			std::snprintf (line, sizeof (line), "Out %s–%s    Output chord: %s %s    HOLD", loName,
-			               hiName, note, HarmonyEngine::chordPatternName (pattern));
+			               hiName, dyad, HarmonyEngine::chordPatternName (pattern));
 		else if (midi)
 			std::snprintf (line, sizeof (line),
 			               "MIDI OUT active  chord %s %s  ch1–%d  (NOT audio L/R/1 — find Harmony MIDI)",
-			               note, HarmonyEngine::chordPatternName (pattern), nVoices);
+			               dyad, HarmonyEngine::chordPatternName (pattern), nVoices);
 		else
 			std::snprintf (line, sizeof (line),
-			               "Out %s–%s    Output chord: %s %s    %s %.0f%%", loName, hiName, note,
+			               "Out %s–%s    Output chord: %s %s    %s %.0f%%", loName, hiName, dyad,
 			               HarmonyEngine::chordPatternName (pattern), mode,
 			               static_cast<double> (blend * 100.f));
 

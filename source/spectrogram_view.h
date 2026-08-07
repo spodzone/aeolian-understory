@@ -100,26 +100,29 @@ public:
 
 		// Gate / tonality readouts
 		char line[96];
-		std::snprintf (line, sizeof (line), "tonality %.2f   gate %.2f   f0 %.0f Hz",
-		               snap.tonality, snap.gate, snap.f0Hz);
+		std::snprintf (line, sizeof (line), "tonality %.2f   gate %.2f   f0 %.0f  f1 %.0f Hz",
+		               snap.tonality, snap.gate, snap.f0Hz, snap.f1Hz);
 		ctx->setFontColor (CColor (0xf8, 0xfb, 0xff, 0xee));
 		ctx->setFont (kNormalFontSmall);
 		ctx->drawString (line, CPoint (left + 6, top + 14));
 
-		// Red dot: detected prevailing f0 on the newest column
-		if (snap.f0Hz > 20.f && snap.specMaxHz > snap.specMinHz)
-		{
-			const float t = std::log (snap.f0Hz / snap.specMinHz)
+		// Red = f0, amber = f1 on the newest column
+		auto drawPitchDot = [&] (float hz, CColor fill, CColor frame, CCoord xOff) {
+			if (hz <= 20.f || snap.specMaxHz <= snap.specMinHz)
+				return;
+			const float t = std::log (hz / snap.specMinHz)
 			                / std::log (snap.specMaxHz / snap.specMinHz);
 			const float tc = std::clamp (t, 0.f, 1.f);
 			const CCoord y = bottom - static_cast<CCoord> (tc) * height;
-			const CCoord x = right - colW * 0.5;
-			ctx->setFillColor (CColor (0xe0, 0x38, 0x38, 0xff));
+			const CCoord x = right - colW * 0.5 + xOff;
+			ctx->setFillColor (fill);
 			ctx->drawEllipse (CRect (x - 4, y - 4, x + 4, y + 4), kDrawFilled);
-			ctx->setFrameColor (CColor (0xff, 0xcc, 0xcc, 0xff));
+			ctx->setFrameColor (frame);
 			ctx->setLineWidth (1.0);
 			ctx->drawEllipse (CRect (x - 4, y - 4, x + 4, y + 4), kDrawStroked);
-		}
+		};
+		drawPitchDot (snap.f0Hz, CColor (0xe0, 0x38, 0x38, 0xff), CColor (0xff, 0xcc, 0xcc, 0xff), 0);
+		drawPitchDot (snap.f1Hz, CColor (0xf0, 0xb0, 0x40, 0xff), CColor (0xff, 0xe8, 0xb0, 0xff), -8);
 
 		if (snap.gate > 0.4f)
 		{

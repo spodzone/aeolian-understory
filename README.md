@@ -14,7 +14,7 @@ It takes the form of any other FX plugin, but it comes in two parts. Each half h
 
 1. **Texture** — a granular synth. Grains are harvested from a rolling buffer of the incoming audio, so the bed is always related to what you are hearing: speech texture, room tone, wind, birds, whatever is on the track. You control how many grains run, how long they are, how densely they spawn, where they read in the buffer, and how softly their edges fall off. **Texture Mix** sets wet grains against dry; an applause / noise gate can freeze harvesting and fade the bed when the spectrum turns into clap mush.
 
-2. **Harmony** — on-the-fly accompaniment derived from the prevailing frequency of the incoming audio, coupled to stock chord patterns. It is meant to move slowly and cinematically: floating root from detected pitch, a palette of chords (sus4, add9, maj/min, and friends), and a Follow↔Pattern morph so the bed can either cling to the source pitch or lead with a progression while still containing that pitch class. **Harmony Mix** sets how much of that composed layer you hear. Hold freezes the current harmony for edits.
+2. **Harmony** — on-the-fly accompaniment derived from the prevailing frequency of the incoming audio, coupled to stock chord patterns. It is meant to move slowly and cinematically: floating root from detected pitch, a palette of chords (sus4, add9, maj7, maj/min, and friends), and a Follow↔Pattern morph so the bed can either cling to the source pitch or lead with a progression while still containing that pitch class. **Harmony Mix** sets how much of that composed layer you hear. Hold freezes the current harmony for edits.
 
 ### Pitch range and voices
 

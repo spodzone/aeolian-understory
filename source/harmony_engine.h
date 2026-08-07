@@ -4,7 +4,6 @@
 #include <cmath>
 #include <cstdint>
 #include <random>
-#include <vector>
 
 #include "paramids.h"
 #include "pitch_utils.h"
@@ -43,6 +42,14 @@ enum ChordPattern : int
 	kChordMin,
 	kChordSus7,
 	kChordAug,
+	kChordSus2,
+	kChordMaj7,
+	kChord6,
+	kChordMin6,
+	kChordHalfDim,
+	kChordPower,
+	kChordCirc4,
+	kChordCirc5,
 	kChordPatternCount
 };
 
@@ -72,6 +79,7 @@ public:
 		mChangeTimer = 0.0;
 		mRootHz = 110.f;
 		mDetectedF0 = 220.f;
+		mDetectedF1 = 0.f;
 		mActive = false;
 		for (auto& v : mVoices)
 		{
@@ -131,12 +139,17 @@ public:
 			rebuildTargets ();
 	}
 
-	void setAnalysis (float f0Hz, const float* /*peaksHz*/, int /*peakCount*/, bool allowSound)
+	void setAnalysis (float f0Hz, float f1Hz, const float* /*peaksHz*/, int /*peakCount*/,
+	                  bool allowSound)
 	{
 		const bool was = mAllowSound;
 		mAllowSound = allowSound;
 		if (f0Hz > 20.f)
 			mDetectedF0 = f0Hz;
+		if (f1Hz > 20.f)
+			mDetectedF1 = f1Hz;
+		else if (f0Hz < 20.f)
+			mDetectedF1 = 0.f;
 		if (was != mAllowSound)
 			rebuildTargets ();
 	}
@@ -145,6 +158,7 @@ public:
 	float outMinHz () const { return mOutMinHz; }
 	float outMaxHz () const { return mOutMaxHz; }
 	float detectedF0Hz () const { return mDetectedF0; }
+	float detectedF1Hz () const { return mDetectedF1; }
 	/** 0 = Follow (A), 1 = Pattern (B). */
 	float followPatternBlend () const { return mFollowPatternBlend; }
 	bool freezeHarmony () const { return mFreezeHarmony; }
@@ -173,6 +187,14 @@ public:
 			case kChordMin: return "min";
 			case kChordSus7: return "sus7";
 			case kChordAug: return "aug";
+			case kChordSus2: return "sus2";
+			case kChordMaj7: return "maj7";
+			case kChord6: return "6";
+			case kChordMin6: return "min6";
+			case kChordHalfDim: return "hdim";
+			case kChordPower: return "5";
+			case kChordCirc4: return "circ4";
+			case kChordCirc5: return "circ5";
 			default: return "?";
 		}
 	}
@@ -333,28 +355,83 @@ private:
 
 	void pickNewChord (bool force)
 	{
-		std::vector<int> enabled;
-		enabled.reserve (kChordPatternCount);
+		int enabled[kChordPatternCount] {};
+		int nEnabled = 0;
 		for (int i = 0; i < kChordPatternCount; ++i)
 			if (mChordMask & (1u << i))
-				enabled.push_back (i);
+				enabled[nEnabled++] = i;
 
-		if (enabled.empty ())
+		if (nEnabled <= 0)
 		{
 			mCurrentChord = kChordMaj;
 			mActive = true;
 			return;
 		}
 
-		int choice = enabled[static_cast<size_t> (mDist (mRng) * enabled.size ())];
-		if (!force && enabled.size () > 1)
+		// Restrict to patterns that can contain both quantized f0 and f1.
+		int pool[kChordPatternCount] {};
+		int nPool = 0;
+		for (int i = 0; i < nEnabled; ++i)
+		{
+			if (patternFitsDetectedDyad (enabled[i]))
+				pool[nPool++] = enabled[i];
+		}
+		const int* choices = nPool > 0 ? pool : enabled;
+		const int nChoices = nPool > 0 ? nPool : nEnabled;
+
+		int choice = choices[static_cast<size_t> (mDist (mRng) * nChoices)];
+		if (!force && nChoices > 1)
 		{
 			int guard = 0;
 			while (choice == mCurrentChord && guard++ < 8)
-				choice = enabled[static_cast<size_t> (mDist (mRng) * enabled.size ())];
+				choice = choices[static_cast<size_t> (mDist (mRng) * nChoices)];
 		}
 		mCurrentChord = choice;
 		mActive = true;
+	}
+
+	/**
+	 * True if quantized f0 & f1 pitch-classes can both sit as chord tones
+	 * (some root). Missing f1 → unrestricted. Unison/octave dyad → ok.
+	 */
+	bool patternFitsDetectedDyad (int pattern) const
+	{
+		if (mDetectedF0 < 20.f || mDetectedF1 < 20.f)
+			return true;
+
+		const float q0 = quantizeHz (mDetectedF0, mDetectedF0);
+		const float q1 = quantizeHz (mDetectedF1, mDetectedF0);
+		const int p0 = hzToMidiPitch (q0);
+		const int p1 = hzToMidiPitch (q1);
+		if (p0 < 0 || p1 < 0)
+			return true;
+
+		const int pc0 = ((p0 % 12) + 12) % 12;
+		const int pc1 = ((p1 % 12) + 12) % 12;
+		const int interval = (pc1 - pc0 + 12) % 12;
+		if (interval == 0)
+			return true;
+
+		int semis[8] {};
+		int nInt = 0;
+		chordIntervals (pattern, semis, nInt);
+		int pcs[8] {};
+		int nPc = 0;
+		chordPitchClasses (semis, nInt, pcs, nPc);
+		if (nPc < 2)
+			return false;
+
+		for (int i = 0; i < nPc; ++i)
+		{
+			for (int j = 0; j < nPc; ++j)
+			{
+				if (i == j)
+					continue;
+				if (((pcs[j] - pcs[i] + 12) % 12) == interval)
+					return true;
+			}
+		}
+		return false;
 	}
 
 	void chordIntervals (int pattern, int* semis, int& count) const
@@ -385,6 +462,24 @@ private:
 				push (0); push (5); push (7); push (10); break;
 			case kChordAug:
 				push (0); push (4); push (8); break;
+			case kChordSus2:
+				push (0); push (2); push (7); break;
+			case kChordMaj7:
+				push (0); push (4); push (7); push (11); break;
+			case kChord6:
+				push (0); push (4); push (7); push (9); break;
+			case kChordMin6:
+				push (0); push (3); push (7); push (9); break;
+			case kChordHalfDim:
+				push (0); push (3); push (6); push (10); break;
+			case kChordPower:
+				push (0); push (7); break;
+			case kChordCirc4:
+				// Stack of P4s → PCs 0,5,10,3
+				push (0); push (5); push (10); push (15); break;
+			case kChordCirc5:
+				// Stack of P5s → PCs 0,7,2,9
+				push (0); push (7); push (14); push (21); break;
 			default:
 				push (0); push (7); break;
 		}
@@ -848,6 +943,7 @@ private:
 
 	float mRootHz = 110.f;
 	float mDetectedF0 = 220.f;
+	float mDetectedF1 = 0.f;
 	float mOutMinHz = 82.41f;
 	float mOutMaxHz = 1318.51f;
 	bool mAllowSound = false;

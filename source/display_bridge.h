@@ -38,6 +38,7 @@ struct DisplaySnapshot
 	float tonality = 0.f;
 	float gate = 0.f;
 	float f0Hz = 0.f;
+	float f1Hz = 0.f;
 	float flatness = 0.f;
 	float specMinHz = 40.f;
 	float specMaxHz = 8000.f;
