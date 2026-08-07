@@ -2,15 +2,16 @@
 
 100% vibe-coded; if you're chill with that, welcome aboard.
 
-Automated sound design for podcasts, nature recordings and anything else needing background accompaniment.
+Automated ambient sound design for podcasts, nature recordings and anything else needing background accompaniment.
 
-Built for Ardour 8 on macOS; may work on other OSs with any luck.
+A VST3 plugin built for Ardour 8 on macOS; may work in other DAWs on other OSs with any luck.
 
-by **xylophilist** · xylophilist@sty.nu · https://sty.nu/
+Copyright **xylophilist** · xylophilist@sty.nu · https://sty.nu/ · 2026-
+The MIT License applies.
 
 ## Usage Notes
 
-It takes the form of any other FX plugin, but it comes in two parts. Each half has its own mixer for how wet that layer is versus how much of the original dry signal is passed through:
+It takes the form of any other FX plugin, but it presents two parts. Each half has its own mixer for much it contributes (dry/wet):
 
 1. **Texture** — a granular synth. Grains are harvested from a rolling buffer of the incoming audio, so the bed is always related to what you are hearing: speech texture, room tone, wind, birds, whatever is on the track. You control how many grains run, how long they are, how densely they spawn, where they read in the buffer, and how softly their edges fall off. **Texture Mix** sets wet grains against dry; an applause / noise gate can freeze harvesting and fade the bed when the spectrum turns into clap mush.
 
@@ -18,7 +19,9 @@ It takes the form of any other FX plugin, but it comes in two parts. Each half h
 
 ### Pitch range and voices
 
-Harmony is clamped to an **Out lo / Out hi** range (defaults roughly E2–E6). Chord tones are fitted into that window; inversions and octaves are free as long as the notes belong to the current pattern. Bass spacing stays wide (at least a fifth at the bottom); upper voices can sit closer.
+Harmony works by detecting the two most prevalent frequencies in the input audio, optionally quantizing them to a particular tuning, choosing a chord pattern from the selected set where the interval between the two frequencies is present and ensuring the voices generate that chord (in some inversion or other). The detected frequencies can be constrained to a particular input lo and hi range.
+
+Harmony is clamped to an **Out lo / Out hi** range (defaults roughly E2–E6). Chord tones are fitted into that window; inversions and octaves are free as long as the notes belong to the current pattern. An interval of at least a fifth is maintained between the lowest two notes to avoid muddy bass; upper voices can sit closer.
 
 **Voices** set how many concurrent harmony parts you get (1–7). **Five is typically recommended** — enough for a small ensemble without crowding the speech band. Parts are persistent: when the chord changes they prefer nearby chord tones rather than jumping around.
 
@@ -40,21 +43,26 @@ Use whatever fits the material; equal tempered is the safe default for lecture a
 
 ### Output format
 
-Harmony can render as internal oscillators — **sine**, **square**, or **sawtooth** — levelled with **Harmony Mix**, or it can leave the oscillators silent and drive external instruments over MIDI (**Wave → midi**).
+The Texture half of the plugin always returns an audio stream.
+
+Harmony operates in two primary modes: it can generate its own sine, square or sawtooth waves, or it can swap to generating a MIDI bus.
 
 #### MIDI
 
-With Wave set to **midi**, the plugin exposes a VST3 event bus named **`Harmony MIDI`**. Each harmony voice is a sustained MIDI note on its own channel (voice 1 → channel 1, and so on), with GM string defaults by register (contrabass / cello / violin) so a multi-timbral General MIDI synth can sound like a small ensemble out of the box.
+With Wave set to **midi**, the plugin exposes a VST3 event bus named **`Harmony MIDI`**. Each harmony voice is a sustained MIDI note on its own channel (voice 1 → channel 1, and so on); by default it uses General MIDI string instruments by register (contrabass / cello / violin) to sound like a small string ensemble out of the box.
 
-Ardour will not hear this unless the **audio** track has a real MIDI path:
+Ardour needs careful configuration for this to work.
 
-1. Create the insert track with **Flexible I/O** (toggling flexible later is flaky).
-2. Rescan plugins if needed, then re-insert Aeolian Understory.
-3. Right-click the plugin → **Pin Connections** and confirm a **MIDI** output pin (`Harmony MIDI`). If you only see audio pins, the host has not registered the event bus yet.
-4. In the mixer strip **Outputs…** grid, connect the track’s **MIDI** port — not audio **L / R / “1”** — to a MIDI track or bus that hosts your instrument. Audio outs into a synth’s MIDI **In** will stay silent.
-5. Enable input monitoring on the MIDI track if you are not recording.
+* The audio track should have `Flexible I/O` (preferably at time of creation)
+* Create a new MIDI track and add a midi synthesizer (General MIDI, Dexer, Cardinal, SurgeXT or others to taste)
+* Check the track `Outputs` connections grid and connect the non-audio output from your audio track to the MIDI track's input
+* Feel free to use multiple MIDI tracks and different synthesizers as you wish.
 
-## Requirements (macOS)
+Because the MIDI tracks are separate, you can easily duck the volume relative to the input audio (or any other track). This is ideal for speech such as lectures or podcasts where we want an unintrusive, almost subconscious, ambient bed with clear signal above it.
+
+## Installation
+
+### Requirements (macOS)
 
 - Xcode Command Line Tools (`xcode-select --install`)
 - CMake (`brew install cmake`)
@@ -64,7 +72,7 @@ Ardour will not hear this unless the **audio** track has a real MIDI path:
 git submodule update --init --recursive
 ```
 
-## Build
+### Building
 
 ```bash
 cmake -GXcode -DSMTG_DISABLE_CODE_SIGNING=ON -S . -B build
@@ -88,5 +96,3 @@ ln -sfn "$(pwd)/build/VST3/Debug/AeolianUnderstory.vst3" \
 ```
 
 Rescan plugins in Ardour (or restart) and insert **Aeolian Understory**.
-
-If an old `GranSynth.vst3` symlink is still in that folder, remove it.
