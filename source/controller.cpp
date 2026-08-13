@@ -224,6 +224,7 @@ tresult PLUGIN_API Controller::initialize (FUnknown* context)
 	addChord (STR16 ("5"), kChordPowerId, (kDefaultChordMask & (1 << 14)) != 0);
 	addChord (STR16 ("circ4"), kChordCirc4Id, (kDefaultChordMask & (1 << 15)) != 0);
 	addChord (STR16 ("circ5"), kChordCirc5Id, (kDefaultChordMask & (1 << 16)) != 0);
+	addChord (STR16 ("nap6"), kChordNeapolitanId, (kDefaultChordMask & (1 << 17)) != 0);
 
 	return result;
 }

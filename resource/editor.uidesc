@@ -134,6 +134,7 @@
 			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordPower" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="148, 202" round-rect-radius="2" size="48, 14" title="5" transparent="false"/>
 			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordCirc4" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="200, 202" round-rect-radius="2" size="64, 14" title="circ4" transparent="false"/>
 			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordCirc5" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="268, 202" round-rect-radius="2" size="64, 14" title="circ5" transparent="false"/>
+			<view class="CCheckBox" boxfill-color="panel" boxframe-color="frame" checkmark-color="accent" control-tag="ChordNeapolitan" default-value="0" font="~ NormalFontSmall" font-color="text" frame-width="1" origin="336, 202" round-rect-radius="2" size="64, 14" title="nap6" transparent="false"/>
 
 			<view class="CView" custom-view-name="HarmonyStatusView" mouse-enabled="false" origin="12, 222" size="420, 16" transparent="true"/>
 		</view>
@@ -185,6 +186,7 @@
 		<control-tag name="ChordPower" tag="40"/>
 		<control-tag name="ChordCirc4" tag="41"/>
 		<control-tag name="ChordCirc5" tag="42"/>
+		<control-tag name="ChordNeapolitan" tag="43"/>
 	</control-tags>
 	<bitmaps>
 		<bitmap name="bg.understory" path="bg_understory.jpg"/>

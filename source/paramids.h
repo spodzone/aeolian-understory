@@ -58,6 +58,7 @@ enum
 	kChordPowerId,
 	kChordCirc4Id,
 	kChordCirc5Id,
+	kChordNeapolitanId,
 
 	kNumParameters
 };
@@ -122,7 +123,7 @@ static constexpr int kWaveformModeCount = 4;
 static constexpr int kWaveformModeDefault = 0; // sine
 
 // Must match ChordPattern enum length in harmony_engine.h
-static constexpr int kNumChordPatterns = 17;
+static constexpr int kNumChordPatterns = 18;
 
 // GM melodic programs (0-based) for MIDI out string ensemble defaults
 static constexpr int kGmViolin = 40;

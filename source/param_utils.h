@@ -114,7 +114,7 @@ static constexpr int kChordParamIds[kNumChordPatterns] = {
     kChordSus4Id,    kChordAdd9Id, kChordAdd2Id, kChord11Id,     kChordDimId,
     kChordMajId,     kChordMinId,  kChordSus7Id, kChordAugId,    kChordSus2Id,
     kChordMaj7Id,    kChord6Id,    kChordMin6Id, kChordHalfDimId, kChordPowerId,
-    kChordCirc4Id,   kChordCirc5Id};
+    kChordCirc4Id,   kChordCirc5Id, kChordNeapolitanId};
 
 inline uint32_t packChordMask (const bool* enabled, int count = kNumChordPatterns)
 {

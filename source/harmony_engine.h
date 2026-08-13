@@ -50,6 +50,7 @@ enum ChordPattern : int
 	kChordPower,
 	kChordCirc4,
 	kChordCirc5,
+	kChordNeapolitan,
 	kChordPatternCount
 };
 
@@ -195,6 +196,7 @@ public:
 			case kChordPower: return "5";
 			case kChordCirc4: return "circ4";
 			case kChordCirc5: return "circ5";
+			case kChordNeapolitan: return "nap6";
 			default: return "?";
 		}
 	}
@@ -480,6 +482,9 @@ private:
 			case kChordCirc5:
 				// Stack of P5s → PCs 0,7,2,9
 				push (0); push (7); push (14); push (21); break;
+			case kChordNeapolitan:
+				// ♭II⁶ relative to root-as-tonic: ♭2, 4, ♭6
+				push (1); push (5); push (8); break;
 			default:
 				push (0); push (7); break;
 		}
