@@ -77,10 +77,31 @@ git submodule update --init --recursive
 
 ### Building
 
+Fastest, and the path CI-style scripts should use (needs `brew install ninja`):
+
 ```bash
-cmake -GXcode -DSMTG_DISABLE_CODE_SIGNING=ON -S . -B build
-cmake --build build --config Debug --target AeolianUnderstory
+./build.sh          # Debug
+./build.sh Release
 ```
+
+or by hand:
+
+```bash
+cmake -GNinja -DCMAKE_BUILD_TYPE=Debug -DSMTG_DISABLE_CODE_SIGNING=ON -S . -B build
+cmake --build build
+```
+
+Xcode project, if you prefer the IDE:
+
+```bash
+cmake -GXcode -DSMTG_DISABLE_CODE_SIGNING=ON -S . -B build-xcode
+cmake --build build-xcode --config Debug --target AeolianUnderstory
+```
+
+Do not point two generators at the same build directory. Switching generators
+in place fails with `generator : Xcode does not match the generator used
+previously: Ninja`; delete the build directory first (or use a separate one as
+above).
 
 The plugin bundle lands under:
 

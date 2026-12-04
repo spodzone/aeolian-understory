@@ -12,8 +12,12 @@ if(NOT EXISTS "${vst3sdk_SOURCE_DIR}/CMakeLists.txt")
     message(FATAL_ERROR "VST3 SDK not found at ${vst3sdk_SOURCE_DIR}. Run: git submodule update --init --recursive")
 endif()
 
+# OBJCXX must be enabled here: VSTGUI calls enable_language(OBJCXX) from a
+# subdirectory, which leaves CMAKE_OBJCXX_COMPILE_OBJECT unset on some CMake
+# versions and breaks generation.
 project(AeolianUnderstory
     VERSION 0.1.0
+    LANGUAGES C CXX OBJCXX
     DESCRIPTION "Aeolian Understory — ambient granular bed (VST3)"
 )
 
